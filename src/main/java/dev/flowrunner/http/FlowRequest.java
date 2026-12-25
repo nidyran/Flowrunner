@@ -56,6 +56,12 @@ public record FlowRequest(
         @Singular("expectedStatus") Set<Integer> expectedStatuses,
         String jsonPointer) {
 
+    /**
+     * Completed by Lombok. Declared here because Javadoc reads the sources without Lombok, and doesn't know it otherwise.
+     */
+    public static class FlowRequestBuilder {
+    }
+
     public Response execute() {
         return factory.send(this);
     }

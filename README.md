@@ -235,6 +235,7 @@ public class ListOrdersHandler implements FlowRunnerHandler {
 | `POST /flow/executor/handle-curl` | Send a logged request again (`curlHash`) |
 | `POST /flow/executor/cancel` | Stop an execution, by the `X-Execution-Id` header of its response |
 | `POST /flow/executor/update-configuration` | Change the user of a path until the next restart |
+| `GET /download/{name}` | Open a document a flow saved with `DocumentStore.attach(name, content)`, linked from its log |
 
 There is no login, so the application only accepts connections from its own machine unless `FLOWRUNNER_ADDRESS` is set.
 

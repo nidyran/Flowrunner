@@ -29,7 +29,18 @@ jobs:
         run: ./mvnw -B verify
 
       - name: Generate Javadoc
-        run: ./mvnw -B javadoc:javadoc
+        shell: bash
+        run: ./mvnw -B javadoc:javadoc | tee build.log
+
+      # Makes the reason of a failure readable from the run summary, without opening its log
+      - name: Summarize errors
+        if: failure()
+        run: |
+          touch build.log
+          errors=$(grep -E '^\[ERROR\]|error:' build.log | awk '!seen[$0]++' | head -n 80 | cut -c1-400)
+          errors=${errors//'%'/'%25'}
+          errors=${errors//$'\n'/'%0A'}
+          echo "::error title=Javadoc errors::$errors"
 
       - name: Add the comparison report
         run: cp -r ai-docs/comparison target/site/comparison

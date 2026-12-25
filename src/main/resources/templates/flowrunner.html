@@ -406,6 +406,11 @@
         .markdown-body blockquote { border-left: 3px solid #22d3ee; margin: 8px 0; padding-left: 10px; color: #cbd5e1; }
         .markdown-body a { color: #22d3ee; text-decoration: underline; }
         .markdown-body a:hover { color: #67e8f9; }
+        .problems-only .log-card:not(.warning):not(.error) { display: none; }
+        .copy-btn[aria-pressed="true"] { outline: 2px solid var(--primary-color); }
+        .reports-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        .reports-table th, .reports-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color); }
+        .reports-table a { color: var(--primary-color); }
         .markdown-body table { display: block; overflow-x: auto; border-collapse: collapse; max-width: 100%; white-space: nowrap; }
         .markdown-body th, .markdown-body td { border: 1px solid #334155; padding: 6px 10px; text-align: left; }
         .markdown-body th { background: rgba(6, 182, 212, 0.15); color: #22d3ee; font-weight: 600; }
@@ -533,6 +538,7 @@
                         <button class="sidebar-icon-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -592,6 +598,8 @@
                         </div>
                         <button id="flowExpandCollapseBtn" class="copy-btn" onclick="flowRenderer.toggleExpandCollapseAll()" title="Expand/Collapse all" style="display:none;"><i class="fas fa-compress"></i></button>
                         <button id="flowSideBySideBtn" class="copy-btn" onclick="toggleSideBySideBtn()" title="Toggle side-by-side view" style="display:none;"><i class="fas fa-columns"></i></button>
+                        <button id="flowStopBtn" class="copy-btn" onclick="flowExecutor.stop()" style="display:none;"><i class="fas fa-stop"></i> Stop</button>
+                        <button class="copy-btn" aria-pressed="false" onclick="toggleProblemsOnly('flow', this)" title="Show only warnings and errors"><i class="fas fa-filter"></i> Problems</button>
                         <button class="copy-btn" onclick="postToRentry('flow')"><i class="fas fa-share-alt"></i> Rentry</button>
                         <button class="copy-btn" onclick="copyRendererOutput('flow')"><i class="fas fa-copy"></i> Copy</button>
                     </div>
@@ -621,6 +629,7 @@
                         <button class="sidebar-icon-btn" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -684,6 +693,8 @@
                         </div>
                         <button id="apiExpandCollapseBtn" class="copy-btn" onclick="apiRenderer.toggleExpandCollapseAll()" style="display:none;"><i class="fas fa-compress"></i></button>
                         <button id="apiSideBySideBtn" class="copy-btn" onclick="toggleSideBySideBtn()" title="Toggle side-by-side view" style="display:none;"><i class="fas fa-columns"></i></button>
+                        <button id="apiStopBtn" class="copy-btn" onclick="apiExecutor.stop()" style="display:none;"><i class="fas fa-stop"></i> Stop</button>
+                        <button class="copy-btn" aria-pressed="false" onclick="toggleProblemsOnly('api', this)" title="Show only warnings and errors"><i class="fas fa-filter"></i> Problems</button>
                         <button class="copy-btn" onclick="postToRentry('api')"><i class="fas fa-share-alt"></i> Rentry</button>
                         <button class="copy-btn" onclick="copyRendererOutput('api')"><i class="fas fa-copy"></i> Copy</button>
                     </div>
@@ -806,6 +817,28 @@
             <button class="btn-secondary" onclick="downloadDocument()"><i class="fas fa-download"></i> Download</button>
             <button class="btn-secondary" onclick="openDocumentInNewTab()">Open in New Tab</button>
             <button class="btn-secondary" onclick="closeDocumentModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Reports Modal -->
+<div class="modal-overlay" id="reportsModal">
+    <div class="modal" style="max-width:820px;width:90vw;">
+        <div class="modal-header"><div class="modal-title"><i class="fas fa-chart-bar"></i> Reports</div><button class="modal-close" onclick="closeModal('reportsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
+        <div class="modal-content">
+            <p id="reportsStatus" style="margin:0 0 12px;color:var(--text-muted);"></p>
+            <div class="button-group">
+                <button class="btn-primary" id="reportsRunBtn" onclick="toggleReportRun()"></button>
+                <label style="display:flex;align-items:center;gap:8px;">
+                    <input type="checkbox" id="reportsScheduled" style="width:auto;height:auto;" onchange="saveReportSchedule()"> Repeat every
+                </label>
+                <select id="reportsInterval" style="width:auto;" onchange="saveReportSchedule()">
+                    <option value="900">15 minutes</option><option value="1800">30 minutes</option>
+                    <option value="3600">hour</option><option value="21600">6 hours</option>
+                    <option value="43200">12 hours</option><option value="86400">day</option>
+                </select>
+            </div>
+            <div style="overflow-x:auto;" id="reportsList"></div>
         </div>
     </div>
 </div>
@@ -1465,7 +1498,11 @@
                     <div class="markdown-header"><i class="fa-brands fa-markdown"></i> Markdown</div>
                     <div class="markdown-body">${md}</div>`;
             } else {
-                div.innerHTML = `${callerTag}<div class="log-message">${escapeHtml(logData.message || '')}</div>`;
+                const documentPath = logData.metadata?.documentPath;
+                const documentBtn = documentPath
+                    ? `<button class="copy-btn" onclick="showDocumentModal('${escapeHtml(documentPath)}')"><i class="fas fa-file"></i> View document</button>`
+                    : '';
+                div.innerHTML = `${callerTag}<div class="log-message">${escapeHtml(logData.message || '')}</div>${documentBtn}`;
             }
             return div;
         }
@@ -1698,10 +1735,22 @@
        STREAM EXECUTOR
     ══════════════════════════════════════════════════════════════ */
     class StreamExecutor {
-        constructor(renderer) {
+        constructor(renderer, stopBtnId) {
             this.renderer        = renderer;
+            this.stopBtn         = document.getElementById(stopBtnId);
+            this.serverExecutionId = null;
             this.abortController = null;
             this.executionId     = null;
+        }
+
+        _toggleStopBtn(visible) {
+            if (this.stopBtn) this.stopBtn.style.display = visible ? '' : 'none';
+        }
+
+        // Leaves the stream open, so that the log shows how the execution ended
+        async stop() {
+            const res = await fetch(`${CANCEL_URL}?executionId=${encodeURIComponent(this.serverExecutionId)}`, { method: 'POST' }).catch(() => null);
+            if (!res?.ok) showToast('The execution could not be stopped', 'error');
         }
 
         async execute(url, body) {
@@ -1733,6 +1782,8 @@
                     throw new Error(problem?.detail || `Stream unavailable (HTTP ${res.status})`);
                 }
                 serverExecutionId = res.headers.get('X-Execution-Id');
+                this.serverExecutionId = serverExecutionId;
+                this._toggleStopBtn(true);
 
                 const reader  = res.body.getReader();
                 const decoder = new TextDecoder('utf-8');
@@ -1769,6 +1820,7 @@
             } finally {
                 if (this.executionId === myId) {
                     this.abortController = null;
+                    this._toggleStopBtn(false);
                     this.renderer._stopTimer();
                     if (this.renderer.autoScrollBtn) this.renderer.autoScrollBtn.classList.remove('visible');
                 }
@@ -1776,8 +1828,8 @@
         }
     }
 
-    const flowExecutor   = new StreamExecutor(flowRenderer);
-    const apiExecutor    = new StreamExecutor(apiRenderer);
+    const flowExecutor   = new StreamExecutor(flowRenderer, 'flowStopBtn');
+    const apiExecutor    = new StreamExecutor(apiRenderer, 'apiStopBtn');
     const replayExecutor = new StreamExecutor(replayRenderer);
 
     /* ══════════════════════════════════════════════════════════════
@@ -1870,6 +1922,7 @@
         const sel = `#${selMap[tab]}ResponseContainer .copy-btn[onclick*="Rentry"]`;
         const btn = document.querySelector(sel);
         if (!btn) return;
+        if (!confirm('This publishes the whole log on rentry.co, including the tokens and personal data of its requests. Continue?')) return;
         const orig = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Posting…';
         try {
@@ -2192,16 +2245,16 @@
         const isPdf   = /\.pdf$/i.test(fileName);
         document.getElementById('documentModalTitle').textContent = fileName;
         const content = document.getElementById('documentModalContent');
-        if (isImage)    content.innerHTML = `<img src="/download/${fileName}" alt="Document" style="width:100%;height:100%;object-fit:contain;">`;
-        else if (isPdf) content.innerHTML = `<embed src="/download/${fileName}" type="application/pdf" style="width:100%;height:100%;"/>`;
+        if (isImage)    content.innerHTML = `<img src="/download/${encodeURIComponent(fileName)}" alt="Document" style="width:100%;height:100%;object-fit:contain;">`;
+        else if (isPdf) content.innerHTML = `<embed src="/download/${encodeURIComponent(fileName)}" type="application/pdf" style="width:100%;height:100%;"/>`;
         else            content.innerHTML = `<div style="text-align:center;color:var(--text-muted);"><i class="fas fa-file" style="font-size:48px;display:block;margin-bottom:12px;"></i><p>${escapeHtml(fileName)}</p></div>`;
         document.getElementById('documentModal').classList.add('active');
     }
     function closeDocumentModal() { document.getElementById('documentModal').classList.remove('active'); currentDocumentPath = ''; }
-    function openDocumentInNewTab() { if (currentDocumentPath) window.open(`/download/${currentDocumentPath}`, '_blank'); }
+    function openDocumentInNewTab() { if (currentDocumentPath) window.open(`/download/${encodeURIComponent(currentDocumentPath)}`, '_blank'); }
     function downloadDocument() {
         if (!currentDocumentPath) return;
-        const a = document.createElement('a'); a.href = `/download/${currentDocumentPath}`; a.download = currentDocumentPath;
+        const a = document.createElement('a'); a.href = `/download/${encodeURIComponent(currentDocumentPath)}`; a.download = currentDocumentPath;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         showToast(`Downloading ${currentDocumentPath}`, 'success');
     }
@@ -2209,6 +2262,73 @@
     /* ══════════════════════════════════════════════════════════════
        MODALS
     ══════════════════════════════════════════════════════════════ */
+    /* ── Reports of suites ── */
+    let reportsRunning = false;
+
+    async function showReportsModal() {
+        document.getElementById('reportsModal').classList.add('active');
+        while (document.getElementById('reportsModal').classList.contains('active')) {
+            try { await refreshReports(); }
+            catch (e) { document.getElementById('reportsStatus').textContent = 'Reports are unavailable: ' + e.message; }
+            await new Promise(r => setTimeout(r, 2000));
+        }
+    }
+
+    async function fetchReportJson(url, options) {
+        const res = await fetch(url, options);
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || `HTTP ${res.status}`);
+        return res.json();
+    }
+
+    async function refreshReports() {
+        const [status, page] = await Promise.all([fetchReportJson('/reports/status'), fetchReportJson('/reports?size=20')]);
+        reportsRunning = status.running;
+        const next = status.nextRunAt ? ` Next run ${new Date(status.nextRunAt).toLocaleString()}.` : '';
+        document.getElementById('reportsStatus').textContent = status.running
+            ? `Running: ${status.completedFlows} of ${status.plannedFlows} flows done.`
+            : status.plannedFlows
+                ? `${status.plannedFlows} flows are ready to run.${next}`
+                : "No flow to run: set the attribute 'suite: true' on the paths open to suites.";
+        const run = document.getElementById('reportsRunBtn');
+        run.textContent = status.running ? 'Stop' : 'Run now';
+        run.disabled = !status.running && !status.plannedFlows;
+        const interval = document.getElementById('reportsInterval');
+        if (document.activeElement !== interval) {
+            const seconds = String(status.intervalSeconds);
+            if (![...interval.options].some(o => o.value === seconds)) interval.add(new Option(`${Math.round(status.intervalSeconds / 60)} minutes`, seconds));
+            interval.value = seconds;
+        }
+        document.getElementById('reportsScheduled').checked = status.scheduled;
+        document.getElementById('reportsList').innerHTML = page.items.length === 0 ? '' : `<table class="reports-table">
+            <thead><tr><th>Started</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Duration</th><th></th></tr></thead>
+            <tbody>${page.items.map(({ name, summary }) => `<tr>
+                <td><a href="/reports/${encodeURIComponent(name)}" target="_blank" rel="noopener">${escapeHtml(new Date(summary.startedAt).toLocaleString())}</a></td>
+                <td>${summary.passed}</td><td>${summary.failed}</td><td>${summary.skipped}</td>
+                <td>${Math.round(summary.durationMillis / 1000)} s</td>
+                <td><a href="/reports/${encodeURIComponent(name)}/junit" target="_blank" rel="noopener">JUnit</a></td></tr>`).join('')}</tbody></table>`;
+    }
+
+    async function toggleReportRun() {
+        await fetch(reportsRunning ? '/reports/cancel' : '/reports/run', { method: 'POST' });
+        await refreshReports();
+    }
+
+    async function saveReportSchedule() {
+        const schedule = {
+            enabled: document.getElementById('reportsScheduled').checked,
+            intervalSeconds: Number(document.getElementById('reportsInterval').value),
+        };
+        try {
+            await fetchReportJson('/reports/schedule', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(schedule) });
+            showToast('Schedule saved', 'success');
+        } catch (e) { showToast('Schedule not saved: ' + e.message, 'error'); }
+    }
+
+    function toggleProblemsOnly(tab, btn) {
+        const on = document.getElementById(`${tab}ResponseContainer`).classList.toggle('problems-only');
+        btn.setAttribute('aria-pressed', String(on));
+    }
+
     function showShortcutsModal()    { document.getElementById('shortcutsModal').classList.add('active'); }
     function showAboutModal()        { document.getElementById('aboutModal').classList.add('active'); }
     function showUserSwitcherModal() {
