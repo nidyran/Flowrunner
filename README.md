@@ -283,7 +283,21 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `list-executions`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+
+### Using it as a library
+
+Flows and logins written in Java can live in your own Spring Boot project. Install Flowrunner in your local Maven repository, then depend on it:
+
+```xml
+<dependency>
+    <groupId>dev.flowrunner</groupId>
+    <artifactId>flowrunner</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+</dependency>
+```
+
+Your beans of type `FlowRunnerHandler`, `FlowAuthenticator` and `FlowFilter` are picked up from your own package, and your `application.yaml` replaces the one of Flowrunner. Two defaults to know: only your machine can connect unless you set `server.address`, and the MCP server is on unless you set `spring.ai.mcp.server.enabled: false`.
 
 ### Docker
 
@@ -338,7 +352,7 @@ Each run is stored under `flowrunner.storage.directory` as a web page, a JUnit X
 To run the suite once from a build server, without the web application:
 
 ```shell
-java -jar flowrunner.jar --spring.profiles.active=headless
+java -jar flowrunner-exec.jar --spring.profiles.active=headless
 ```
 
 The exit code is `1` when a flow failed or when there was no flow to run.

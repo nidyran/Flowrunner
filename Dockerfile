@@ -4,7 +4,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 COPY src src
 # Tests run in GitHub Actions; OpenRewrite would only edit files of this throwaway stage
-RUN sh ./mvnw -B -q package -DskipTests -Drewrite.skip=true && cp target/*.jar app.jar
+RUN sh ./mvnw -B -q package -DskipTests -Drewrite.skip=true && cp target/*-exec.jar app.jar
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system --create-home flowrunner && mkdir /data && chown flowrunner /data

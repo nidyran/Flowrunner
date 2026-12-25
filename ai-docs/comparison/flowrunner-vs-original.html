@@ -36,7 +36,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 
 <header class="band">
 <h1>Flowrunner now runs flows, and lacks the tools around them</h1>
-<p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries and the live debug pages are still missing</strong>, and it can’t yet be used as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
+<p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries, and pages for traces, statistics and session state, are still missing.</strong> Other projects can use it as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
 <p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, not against a real target system.</p>
 <div class="nums" id="nums"></div>
 <nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to do next</a></nav>
@@ -44,10 +44,10 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 
 <section class="band" id="here"><h2>Missing in Flowrunner</h2>
 <div class="cols">
-<div><h3>Live debugging</h3><p>No live feed across runs, no state or debug pages, and no diagrams of the collected traces.</p></div>
+<div><h3>Live debugging</h3><p>Runs can be followed one at a time, but there is no combined feed, no page for session state, and no diagrams of the collected traces.</p></div>
 <div><h3>AI summaries</h3><p>The log can show insights, but nothing produces them.</p></div>
 <div><h3>Script helpers</h3><p>No generated files or bundled assets for scripts.</p></div>
-<div><h3>Agent tools</h3><p>22 MCP tools against 30: none for debugging or statistics.</p></div>
+<div><h3>Agent tools</h3><p>23 MCP tools against 30: none for statistics or checking a script without running it.</p></div>
 <div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, and no pages for statistics or the API catalog.</p></div>
 </div></section>
 
@@ -66,7 +66,6 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <ul>
 <li><strong>Login and permissions.</strong> Neither application has them. Flowrunner limits the risk by listening on this machine only.</li>
 <li><strong>Tokens in logs and reports.</strong> Both record whole requests.</li>
-<li><strong>Use as a library.</strong> Both build only a runnable application, so another project can’t depend on them to add its own Java flows. Flowrunner scripts avoid that need for simpler flows.</li>
 </ul></section>
 
 <section class="band" id="matrix"><h2>Full matrix</h2>
@@ -78,18 +77,18 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <section class="band" id="port"><h2>What to do next</h2>
 <ol>
 <li><strong>Try it on a real system.</strong> It needs a <code>FlowAuthenticator</code> for that system’s login, kept outside the public repository.</li>
-<li><strong>Package it as a library,</strong> so that private Java flows and authenticators have somewhere to live.</li>
-<li><strong>Then the optional tools:</strong> live debug pages and AI summaries, outside the core.</li>
+<li><strong>Publish the library</strong> to a Maven repository, so that private projects don’t have to build it first.</li>
+<li><strong>Then the optional tools:</strong> trace diagrams and AI summaries, outside the core.</li>
 </ol></section>
 
 <section class="band"><h2>Size and basis</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Original</th><th>Flowrunner</th></tr></thead><tbody>
-<tr><td>Main Java files</td><td>342</td><td>118</td></tr>
-<tr><td>Main Java lines</td><td>32,809</td><td>9,288, licence headers included</td></tr>
-<tr><td>Test methods</td><td>785</td><td>245</td></tr>
+<tr><td>Main Java files</td><td>342</td><td>120</td></tr>
+<tr><td>Main Java lines</td><td>32,809</td><td>9,433, licence headers included</td></tr>
+<tr><td>Test methods</td><td>785</td><td>249</td></tr>
 <tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
-<tr><td>MCP tools</td><td>30</td><td>22</td></tr>
-<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,854 in 1 page</td></tr>
+<tr><td>MCP tools</td><td>30</td><td>23</td></tr>
+<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,938 in 1 page</td></tr>
 <tr><td>Java and Spring Boot</td><td>21 and 4.1.0</td><td>25 and 4.2.0</td></tr>
 </tbody></table></div>
 <p class="mute" style="margin-top:16px">Counts come from text searches of the source, so treat them as close rather than exact. “Yes” means the code is present, not that it was tested here. No hosts, accounts or credentials from the original are included.</p></section>
@@ -134,7 +133,7 @@ const data={
 ["Complete replay for late readers","n","y","Original uses a bounded buffer","Done"],
 ["Safe writes from several threads","p","y","Original protects its stored list, not the live stream","Done"],
 ["Copy as cURL and replay","y","y","Flowrunner keeps the latest 200 requests","Done"],
-["Live debug feed across all runs","y","n","Latest requests, responses and SQL","Later"],
+["Live debug feed across all runs","y","p","Every run and its log can be followed live, one at a time","Partly"],
 ["Distributed traces and sequence diagrams","y","p","OpenTelemetry spans joined to each request; no diagrams or page in Flowrunner","Partly"],
 ["AI summary of a run","y","n","Gemini, Ollama or OpenAI; off by default","Later"]],
 "User interface":[
@@ -146,7 +145,7 @@ const data={
 ["Edit configuration values in place","n","y","As JSON, validated before it is saved","Done"],
 ["Filter logs by type","y","p","Flowrunner only filters warnings and errors","Partly"],
 ["Declarative flow editor","y","y","Check, save, restore and run a draft","Done"],
-["Reports, states, debug and MCP pages","y","p","Only reports","Partly"],
+["Reports, states, debug and MCP pages","y","p","Reports and runs","Partly"],
 ["Resizable panels and settings window","n","y","Found only in Flowrunner's UI code","Done"]],
 "Automation and integrations":[
 ["Headless mode","y","y","Runs all non-manual flows, then writes a report","Done"],
@@ -155,14 +154,14 @@ const data={
 ["Notifications","y","y","Sent through ntfy","Done"],
 ["Run until first failure and resume","y","y","Through its API and MCP","Done"],
 ["Failing exit code or JUnit XML","n","y","Both","Done"],
-["MCP server","y","p","22 tools against 30. Off by default","Partly"],
+["MCP server","y","p","23 tools against 30. Off by default","Partly"],
 ["API catalog","y","p","OpenAPI operations searched through the API and MCP; no page in Flowrunner","Partly"],
 ["Usage statistics","y","p","Flows and responses, through the API only","Partly"],
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],
 "Security, packaging and quality":[
 ["API access control","n","p","Still no login, but only this machine can connect by default and unknown host names are refused","Partly"],
 ["Secrets masked in the API","n","y","In the configuration endpoint. Logs and reports still show whole requests","Done"],
-["Usable as a library","n","n","Needs a separate core and starter","4"],
+["Usable as a library","n","y","A plain jar with auto-configuration; not published to a repository yet","Done"],
 ["Docker image","y","y","Built and started by the CI","Done"],
 ["CI, code scanning and dependency updates","n","y","None found in the original's repository","Done"],
 ["Coverage and API documentation published","n","y","GitHub Pages","Done"],

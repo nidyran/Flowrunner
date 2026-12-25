@@ -22,6 +22,7 @@
  */
 package dev.flowrunner.mcp;
 
+import dev.flowrunner.api.ExecutionStatus;
 import dev.flowrunner.api.FlowExecutorService;
 import dev.flowrunner.api.ScriptDraft;
 import dev.flowrunner.api.ScriptService;
@@ -102,6 +103,12 @@ public class FlowTools {
             @McpToolParam(description = "Parameters of the flow, by name.", required = false)
             Map<String, String> parameters) {
         return ExecutionStatus.of(flowExecutorService.runFlow(type, dimensions, parameters));
+    }
+
+    @McpTool(name = "list-executions", description = "Executions in progress and the latest finished ones, whoever "
+            + "started them.", annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public List<ExecutionStatus> listExecutions() {
+        return executionRegistry.findAll().stream().map(ExecutionStatus::of).toList();
     }
 
     @McpTool(name = "flow-status", description = "Status of an execution: RUNNING, SUCCEEDED, FAILED, SKIPPED or CANCELLED.",

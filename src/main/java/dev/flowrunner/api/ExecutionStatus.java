@@ -20,7 +20,7 @@
  * SOFTWARE.
  * 
  */
-package dev.flowrunner.mcp;
+package dev.flowrunner.api;
 
 import dev.flowrunner.execution.FlowExecution;
 import dev.flowrunner.execution.FlowStatus;
@@ -33,6 +33,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Where an execution is at, without its log.
+ */
 public record ExecutionStatus(
         String executionId,
         String type,
@@ -43,7 +46,7 @@ public record ExecutionStatus(
         long errors,
         long warnings) {
 
-    static ExecutionStatus of(FlowExecution execution) {
+    public static ExecutionStatus of(FlowExecution execution) {
         List<LogEntry> entries = execution.getLogger().snapshot();
         Instant end = Objects.requireNonNullElseGet(execution.getCompletedAt(), Instant::now);
         return new ExecutionStatus(

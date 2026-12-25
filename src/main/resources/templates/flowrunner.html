@@ -540,6 +540,7 @@
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
                         <button class="sidebar-icon-btn" onclick="showConfigurationModal()" title="Configuration"><i class="fas fa-sliders-h"></i></button>
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
@@ -633,6 +634,7 @@
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
                         <button class="sidebar-icon-btn" onclick="showConfigurationModal()" title="Configuration"><i class="fas fa-sliders-h"></i></button>
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
@@ -858,6 +860,16 @@
 </div>
 
 <!-- Reports Modal -->
+<div class="modal-overlay" id="executionsModal">
+    <div class="modal" style="max-width:820px;width:90vw;">
+        <div class="modal-header"><div class="modal-title"><i class="fas fa-list"></i> Runs</div><button class="modal-close" onclick="closeModal('executionsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
+        <div class="modal-content">
+            <p style="margin:0 0 12px;color:var(--text-muted);">Everything in progress and the latest finished runs, including those of suites, schedules and agents.</p>
+            <div style="overflow-x:auto;" id="executionsList"></div>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="reportsModal">
     <div class="modal" style="max-width:820px;width:90vw;">
         <div class="modal-header"><div class="modal-title"><i class="fas fa-chart-bar"></i> Reports</div><button class="modal-close" onclick="closeModal('reportsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
@@ -883,13 +895,13 @@
 <div class="modal-overlay" id="replayModal">
     <div class="modal" style="max-width:90vw;max-height:90vh;width:90vw;">
         <div class="modal-header">
-            <div class="modal-title"><i class="fas fa-redo" style="margin-right:8px;"></i>cURL Replay</div>
+            <div class="modal-title"><i class="fas fa-redo" style="margin-right:8px;"></i>Execution log</div>
             <button class="modal-close" onclick="closeModal('replayModal')"><i class="fas fa-times"></i></button>
         </div>
         <div class="modal-content" style="padding:0;">
             <div class="response-container" id="replayResponseContainer" style="height:75vh;border:none;border-radius:0;">
                 <div class="response-header">
-                    <div class="response-title"><i class="fas fa-terminal"></i> Replay Result</div>
+                    <div class="response-title"><i class="fas fa-terminal"></i> Log</div>
                     <div class="response-actions">
                         <div id="replayDuration" class="execution-duration" style="display:none;"><i class="fas fa-clock"></i> <span id="replayDurationCounter">00:00.00</span></div>
                         <button id="replayExpandCollapseBtn" class="copy-btn" onclick="replayRenderer.toggleExpandCollapseAll()" style="display:none;"><i class="fas fa-compress"></i></button>
@@ -2316,6 +2328,57 @@
     /* ══════════════════════════════════════════════════════════════
        MODALS
     ══════════════════════════════════════════════════════════════ */
+    /* ── Runs ── */
+    const EXECUTIONS_URL = '/api/executions';
+
+    function isModalOpen(id) { return document.getElementById(id).classList.contains('active'); }
+
+    async function showExecutionsModal() {
+        document.getElementById('executionsModal').classList.add('active');
+        while (isModalOpen('executionsModal')) {
+            try { renderExecutions(await callJsonApi(EXECUTIONS_URL)); }
+            catch (e) { document.getElementById('executionsList').textContent = e.message; }
+            await new Promise(r => setTimeout(r, 2000));
+        }
+    }
+
+    function renderExecutions(executions) {
+        const list = document.getElementById('executionsList');
+        if (!executions.length) { list.textContent = 'Nothing has run yet'; return; }
+        const rows = executions.map(e => `<tr>
+            <td style="padding:8px;">${escapeHtml(e.type)}</td><td style="padding:8px;">${escapeHtml(e.path)}</td>
+            <td style="padding:8px;">${escapeHtml(e.status.toLowerCase())}</td><td style="padding:8px;">${(e.elapsedMillis / 1000).toFixed(1)} s</td>
+            <td style="padding:8px;">${e.errors}</td>
+            <td style="padding:8px;"><button class="copy-btn" data-execution="${escapeHtml(e.executionId)}">Log</button></td></tr>`).join('');
+        list.innerHTML = `<table style="width:100%;text-align:left;border-collapse:collapse;"><thead><tr>
+            <th style="padding:8px;">Flow</th><th style="padding:8px;">Path</th><th style="padding:8px;">Status</th>
+            <th style="padding:8px;">Duration</th><th style="padding:8px;">Errors</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+        list.querySelectorAll('[data-execution]').forEach(b => b.onclick = () => followExecution(b.dataset.execution));
+    }
+
+    // Reads the log again until the execution ends, because closing its own stream would stop it
+    async function followExecution(id) {
+        closeModal('executionsModal');
+        document.getElementById('replayModal').classList.add('active');
+        replayRenderer.startExecution();
+        let shown = 0;
+        try {
+            while (isModalOpen('replayModal')) {
+                const execution = (await callJsonApi(EXECUTIONS_URL)).find(e => e.executionId === id);
+                const entries = await callJsonApi(`${EXECUTIONS_URL}/${encodeURIComponent(id)}/log`);
+                if (entries.length > shown) replayRenderer.addStreamingLogs(entries.slice(shown));
+                shown = entries.length;
+                if (execution?.status !== 'RUNNING') {
+                    if (replayRenderer.hasErrors) replayRenderer.showError('Failed — errors detected');
+                    else replayRenderer.showSuccess(`Ended: ${execution?.status.toLowerCase() || 'unknown'}`);
+                    break;
+                }
+                await new Promise(r => setTimeout(r, 1500));
+            }
+        } catch (e) { replayRenderer.showError(e.message); }
+        finally { replayRenderer._stopTimer(); }
+    }
+
     /* ── Configuration ── */
     function showConfigurationModal() {
         document.getElementById('configurationEditor').value = JSON.stringify(configRoots, null, 2);

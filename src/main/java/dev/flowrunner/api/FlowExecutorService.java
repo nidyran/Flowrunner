@@ -31,6 +31,7 @@ import dev.flowrunner.execution.FlowExecutionRegistry;
 import dev.flowrunner.execution.FlowExecutor;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import dev.flowrunner.http.RequestRunner;
+import dev.flowrunner.logger.FlowExecutionLogger;
 import dev.flowrunner.properties.FlowDimension;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -74,6 +75,17 @@ public class FlowExecutorService {
 
     public FlowExecution replayRequest(String id) {
         return requestRunner.replay(id);
+    }
+
+    public List<ExecutionStatus> listExecutions() {
+        return executionRegistry.findAll().stream().map(ExecutionStatus::of).toList();
+    }
+
+    public List<FlowExecutionLogger.LogEntry> findLog(String executionId) {
+        return executionRegistry.find(executionId)
+                .orElseThrow(() -> new NoSuchElementException("Unknown execution '%s'".formatted(executionId)))
+                .getLogger()
+                .snapshot();
     }
 
     public void cancel(String executionId) {

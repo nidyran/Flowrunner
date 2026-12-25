@@ -199,6 +199,8 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <addResources>true</addResources>
+                    <!-- The main artifact stays a plain jar, which other projects can depend on -->
+                    <classifier>exec</classifier>
                 </configuration>
                 <executions>
                     <execution>
