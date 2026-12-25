@@ -28,16 +28,13 @@ import io.restassured.filter.log.ResponseLoggingFilter;
 import io.restassured.response.Response;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.FilterableResponseSpecification;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashMap;
 import java.util.Objects;
 
-
 /**
  * @author nidhal.ben-yarou on 5/11/2026
  */
-@Slf4j
 public class ApplicationResponseLoggingFilter extends ResponseLoggingFilter {
     private static final ThreadLocal<FlowExecutionLogger.LogEntry> ACTIVE_RESPONSE_LOG_ENTRY = new ThreadLocal<>();
 
@@ -66,6 +63,11 @@ public class ApplicationResponseLoggingFilter extends ResponseLoggingFilter {
         return filter;
     }
 
+    static void clear() {
+        ACTIVE_RESPONSE_LOG_ENTRY.remove();
+        IGNORE_PUSHING_RESPONSE.remove();
+    }
+
     public static void ignorePushingResponse() {
         IGNORE_PUSHING_RESPONSE.set(Boolean.TRUE);
     }
@@ -79,10 +81,6 @@ public class ApplicationResponseLoggingFilter extends ResponseLoggingFilter {
     }
 
     public static void pushResponse() {
-        if (ApplicationRequestLoggingFilter.ACTIVE_REQUEST_LOG_ENTRY.get() != null) {
-            log.error("The active request is not pushed by the curl log handler, This happens when the requests fail before the curl log handler is executed.");
-            ApplicationRequestLoggingFilter.pushRequest();
-        }
         FlowExecutionLogger.getLogger().push(Objects.requireNonNull(ACTIVE_RESPONSE_LOG_ENTRY.get()));
         ACTIVE_RESPONSE_LOG_ENTRY.remove();
     }

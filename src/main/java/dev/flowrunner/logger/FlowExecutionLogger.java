@@ -55,6 +55,8 @@ public class FlowExecutionLogger {
     public static void clear() {
         requestLogThreadLocal.remove();
         ignoreNextLogCompleteThreadLocal.remove();
+        ApplicationRequestLoggingFilter.ACTIVE_REQUEST_LOG_ENTRY.remove();
+        ApplicationResponseLoggingFilter.clear();
     }
 
     private static void push(LogEntry entry) {
@@ -219,7 +221,8 @@ public class FlowExecutionLogger {
     @Getter
     @Setter
     public static class Logger {
-        private final Sinks.Many<LogEntry> sink = Sinks.many().multicast().onBackpressureBuffer();
+        // Replays the whole execution, so nothing is lost before the first subscriber connects or while one is slow
+        private final Sinks.Many<LogEntry> sink = Sinks.many().replay().all();
         private final List<LogEntry> batchEntries = new ArrayList<>();
 
         private boolean batchLogging = true;
@@ -247,7 +250,7 @@ public class FlowExecutionLogger {
             batchEntries.forEach(logger::push);
         }
 
-        public void push(LogEntry entry) {
+        public synchronized void push(LogEntry entry) {
             if (LogEntryType.REQUEST.equals(entry.getKind())) {
                 totalRequests++;
             }
@@ -262,7 +265,7 @@ public class FlowExecutionLogger {
             }
         }
 
-        public void complete() {
+        public synchronized void complete() {
             sink.tryEmitComplete();
         }
     }

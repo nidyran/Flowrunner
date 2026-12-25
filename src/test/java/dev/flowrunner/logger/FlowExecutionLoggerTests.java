@@ -29,12 +29,19 @@ import io.restassured.filter.Filter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.reactivestreams.Subscription;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestConstructor;
+import reactor.core.publisher.BaseSubscriber;
+import reactor.core.publisher.Flux;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 
 /**
  * Covers {@link FlowExecutionLogger} — static logging API for flow execution with support for
@@ -684,4 +691,76 @@ class FlowExecutionLoggerTests {
         assertThat(caller).isNotBlank().isNotEqualTo("UnknownCaller");
     }
 
+
+    @Test
+    void streamDeliversEveryEntryLoggedBeforeSubscribing() {
+        List<String> logged = logMessages(1000);
+        FlowExecutionLogger.complete();
+
+        assertThat(collectData(FlowExecutionLogger.getLogStream())).isEqualTo(logged);
+    }
+
+    @Test
+    void streamDeliversEveryEntryToASubscriberSlowerThanTheFlow() {
+        List<String> received = new ArrayList<>();
+        BaseSubscriber<FlowExecutionLogger.LogEntry> slowSubscriber = new BaseSubscriber<>() {
+            @Override
+            protected void hookOnSubscribe(Subscription subscription) {
+                request(1);
+            }
+
+            @Override
+            protected void hookOnNext(FlowExecutionLogger.LogEntry entry) {
+                received.add(entry.getData());
+            }
+        };
+        FlowExecutionLogger.getLogStream().subscribe(slowSubscriber);
+
+        List<String> logged = logMessages(1000);
+        assertThat(received).containsExactly("message 0");
+        slowSubscriber.requestUnbounded();
+
+        assertThat(received).isEqualTo(logged);
+    }
+
+    @Test
+    void streamReplaysTheWholeExecutionAfterAnEarlierSubscriberDisconnects() {
+        FlowExecutionLogger.getLogStream().subscribe().dispose();
+        List<String> logged = logMessages(10);
+        FlowExecutionLogger.complete();
+
+        assertThat(collectData(FlowExecutionLogger.getLogStream())).isEqualTo(logged);
+    }
+
+    @Test
+    void keepsEveryEntryLoggedByConcurrentThreads() {
+        FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
+        CompletableFuture<?>[] threads = IntStream.range(0, 8)
+                .mapToObj(thread -> CompletableFuture.runAsync(() -> pushRequests(logger, 500)))
+                .toArray(CompletableFuture[]::new);
+        CompletableFuture.allOf(threads).join();
+        logger.complete();
+
+        assertThat(logger.getTotalRequests()).isEqualTo(4000);
+        assertThat(logger.getBatchEntries()).hasSize(4000).doesNotContainNull();
+        assertThat(collectData(FlowExecutionLogger.getLogStream())).hasSize(4000);
+    }
+
+    private static List<String> logMessages(int count) {
+        List<String> messages = IntStream.range(0, count).mapToObj("message %d"::formatted).toList();
+        messages.forEach(FlowExecutionLogger::info);
+        return messages;
+    }
+
+    private static void pushRequests(FlowExecutionLogger.Logger logger, int count) {
+        for (int i = 0; i < count; i++) {
+            FlowExecutionLogger.LogEntry entry = new FlowExecutionLogger.LogEntry();
+            entry.setKind(FlowExecutionLogger.LogEntryType.REQUEST);
+            logger.push(entry);
+        }
+    }
+
+    private static List<String> collectData(Flux<FlowExecutionLogger.LogEntry> stream) {
+        return stream.map(FlowExecutionLogger.LogEntry::getData).collectList().block(Duration.ofSeconds(5));
+    }
 }

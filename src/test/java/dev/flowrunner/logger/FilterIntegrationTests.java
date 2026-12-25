@@ -25,23 +25,40 @@ package dev.flowrunner.logger;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.restassured.RestAssured;
+import io.restassured.filter.Filter;
+import io.restassured.filter.FilterContext;
+import io.restassured.filter.OrderedFilter;
+import io.restassured.response.Response;
+import io.restassured.specification.FilterableRequestSpecification;
+import io.restassured.specification.FilterableResponseSpecification;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestConstructor;
+
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Integration tests for {@link ApplicationRequestLoggingFilter} and
  * {@link ApplicationResponseLoggingFilter} using REST Assured to make actual HTTP requests
- * with the filters attached.
+ * with the filters attached: a request is logged before it is sent, its response after,
+ * without spurious errors, including when the server cannot be reached.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.config.location=classpath:/flow-properties-test.yaml")
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+@ExtendWith(OutputCaptureExtension.class)
 class FilterIntegrationTests {
 
     @LocalServerPort
@@ -172,5 +189,89 @@ class FilterIntegrationTests {
                     .then()
                     .statusCode(200);
         }
+    }
+
+    @Test
+    void logsRequestThenResponseWithoutErrors(CapturedOutput output) {
+        given()
+                .filters(FlowExecutionLogger.getLogFilters())
+                .when()
+                .get("/api/flowrunner/handlers")
+                .then()
+                .statusCode(200);
+
+        List<FlowExecutionLogger.LogEntry> entries = FlowExecutionLogger.getLogger().getBatchEntries();
+        assertThat(entries)
+                .extracting(FlowExecutionLogger.LogEntry::getKind)
+                .containsExactly(FlowExecutionLogger.LogEntryType.REQUEST, FlowExecutionLogger.LogEntryType.RESPONSE);
+        assertThat(entries.getFirst().getData()).contains("GET", "/api/flowrunner/handlers");
+        assertThat(entries.getLast().getData()).contains("200", "AuthenticationHandler");
+        assertThat(output).doesNotContain("ERROR");
+    }
+
+    @Test
+    void ignoredResponseDoesNotCarryOverToTheNextExecution() {
+        ApplicationResponseLoggingFilter.ignorePushingResponse();
+        FlowExecutionLogger.clear();
+
+        given()
+                .filters(FlowExecutionLogger.getLogFilters())
+                .when()
+                .get("/api/flowrunner/handlers");
+
+        assertThat(FlowExecutionLogger.getLogger().getBatchEntries())
+                .extracting(FlowExecutionLogger.LogEntry::getKind)
+                .contains(FlowExecutionLogger.LogEntryType.RESPONSE);
+    }
+
+    @Test
+    void logsRequestBeforeItIsSent() {
+        List<FlowExecutionLogger.LogEntryType> loggedWhenSending = new ArrayList<>();
+        Filter lastFilterBeforeSending = new OrderedFilter() {
+            @Override
+            public int getOrder() {
+                return LOWEST_PRECEDENCE;
+            }
+
+            @Override
+            public Response filter(
+                    FilterableRequestSpecification requestSpec,
+                    FilterableResponseSpecification responseSpec,
+                    FilterContext context) {
+                FlowExecutionLogger.getLogger().getBatchEntries().forEach(entry -> loggedWhenSending.add(entry.getKind()));
+                return context.next(requestSpec, responseSpec);
+            }
+        };
+
+        given()
+                .filters(FlowExecutionLogger.getLogFilters())
+                .filter(lastFilterBeforeSending)
+                .when()
+                .get("/api/flowrunner/handlers")
+                .then()
+                .statusCode(200);
+
+        assertThat(loggedWhenSending).containsExactly(FlowExecutionLogger.LogEntryType.REQUEST);
+    }
+
+    @Test
+    void logsRequestWhenTheServerCannotBeReached() throws IOException {
+        int closedPort;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            closedPort = socket.getLocalPort();
+        }
+
+        assertThatThrownBy(() -> given()
+                .port(closedPort)
+                .filters(FlowExecutionLogger.getLogFilters())
+                .when()
+                .get("/unreachable"))
+                .isInstanceOf(IOException.class);
+
+        assertThat(FlowExecutionLogger.getLogger().getBatchEntries().getFirst())
+                .satisfies(entry -> {
+                    assertThat(entry.getKind()).isEqualTo(FlowExecutionLogger.LogEntryType.REQUEST);
+                    assertThat(entry.getData()).contains("/unreachable");
+                });
     }
 }

@@ -29,10 +29,15 @@ import io.restassured.filter.log.RequestLoggingFilter;
 import io.restassured.response.Response;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.FilterableResponseSpecification;
+import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
+import lombok.experimental.Delegate;
 import org.junit.jupiter.api.Assertions;
 
 /**
+ * Logs each request just before it is sent, so it is visible while the response is
+ * still pending and its timestamp marks the start of the call.
+ *
  * @author nidhal.ben-yarou on 5/11/2026
  */
 public class ApplicationRequestLoggingFilter extends RequestLoggingFilter implements OrderedFilter {
@@ -55,11 +60,32 @@ public class ApplicationRequestLoggingFilter extends RequestLoggingFilter implem
         FlowExecutionLogger.LogEntry logEntry = new FlowExecutionLogger.LogEntry();
         logEntry.setKind(FlowExecutionLogger.LogEntryType.REQUEST);
         ACTIVE_REQUEST_LOG_ENTRY.set(logEntry);
-        return super.filter(requestSpec, responseSpec, ctx);
+        return super.filter(requestSpec, responseSpec, new RequestPushingContext(ctx));
     }
 
     @Override
     public int getOrder() {
         return LOWEST_PRECEDENCE;
+    }
+
+    /**
+     * The parent filter captures the request, then hands over to the next filter:
+     * at that point the captured entry is complete and nothing has been sent yet.
+     */
+    @RequiredArgsConstructor
+    private static class RequestPushingContext implements FilterContext {
+
+        @Delegate(excludes = NextFilter.class)
+        private final FilterContext delegate;
+
+        @Override
+        public Response next(FilterableRequestSpecification requestSpec, FilterableResponseSpecification responseSpec) {
+            pushRequest();
+            return delegate.next(requestSpec, responseSpec);
+        }
+    }
+
+    private interface NextFilter {
+        Response next(FilterableRequestSpecification requestSpec, FilterableResponseSpecification responseSpec);
     }
 }
