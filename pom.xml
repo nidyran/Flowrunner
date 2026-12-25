@@ -32,7 +32,7 @@
     </developers>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
@@ -202,7 +202,7 @@
             <!--
                 No <executions> here on purpose: this plugin isn't bound to the default
                 build lifecycle. .github/workflows/publish-javadoc.yml invokes it directly
-                via `mvn javadoc:javadoc`, which still picks up this configuration.
+                via `./mvnw javadoc:javadoc`, which still picks up this configuration.
                 Binding it to the package phase used to force a nested lifecycle fork on
                 every local/CI build (the javadoc goal has a hardcoded executePhase of
                 generate-sources), which doubled the resource/compile phases and produced
