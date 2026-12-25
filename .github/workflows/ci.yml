@@ -23,7 +23,17 @@ jobs:
           cache: maven
 
       - name: Build and test
-        run: ./mvnw -B verify
+        shell: bash
+        run: ./mvnw -B verify | tee build.log
+
+      # Makes the reason of a failure readable from the run summary, without opening its log
+      - name: Summarize errors
+        if: failure()
+        run: |
+          errors=$(grep -E '^\[ERROR\]' build.log | awk '!seen[$0]++' | head -n 120 | cut -c1-400)
+          errors=${errors//'%'/'%25'}
+          errors=${errors//$'\n'/'%0A'}
+          echo "::error title=Build errors::$errors"
 
       - name: Generate coverage badge
         uses: cicirello/jacoco-badge-generator@v2
