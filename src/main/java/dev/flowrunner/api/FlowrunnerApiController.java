@@ -23,10 +23,13 @@
  */
 package dev.flowrunner.api;
 
+import dev.flowrunner.properties.FlowDimensionInstance;
 import dev.flowrunner.properties.FlowProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,10 +40,20 @@ import java.util.*;
 @RequestMapping("/api/flowrunner")
 public class FlowrunnerApiController {
     private final FlowrunnerApiService flowrunnerApiService;
+    private final ConfigurationService configurationService;
 
     @GetMapping("/config")
     public ResponseEntity<FlowProperties> getConfiguration() {
         return ResponseEntity.ok(flowrunnerApiService.getConfiguration());
+    }
+
+    /**
+     * Replaces the dimension instances. Values left as {@code ***} keep their current value.
+     */
+    @PutMapping("/config")
+    public ResponseEntity<FlowProperties> saveConfiguration(@RequestBody List<FlowDimensionInstance> instances) {
+        configurationService.save(instances);
+        return getConfiguration();
     }
 
     @GetMapping("/handlers")

@@ -26,8 +26,25 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @ConfigurationProperties(prefix = "flowrunner.flow")
 public record FlowProperties(
         @DefaultValue List<FlowDimension> dimensions, @DefaultValue List<FlowDimensionInstance> configuration) {
+
+    /**
+     * Flows read the configuration while it can be replaced, see {@link #replaceConfiguration}.
+     */
+    public FlowProperties {
+        configuration = new CopyOnWriteArrayList<>(configuration);
+    }
+
+    /**
+     * Flows starting meanwhile find either the former instances or the new ones, never none.
+     */
+    public synchronized void replaceConfiguration(List<FlowDimensionInstance> instances) {
+        int former = configuration.size();
+        configuration.addAll(instances);
+        configuration.subList(0, former).clear();
+    }
 }

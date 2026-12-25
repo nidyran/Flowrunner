@@ -25,18 +25,13 @@ package dev.flowrunner.properties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-import java.util.Set;
-
 /**
  * @param location     where the scripts shipped with the application are
  * @param editable     whether flow scripts can be written and run over HTTP. A script can do anything this application
  *                     can, so whoever reaches it then controls the machine account it runs with
- * @param allowedHosts host names the script endpoints answer to, so that a web page can't reach them through a domain
- *                     name pointing to this machine
  */
 @ConfigurationProperties(prefix = "flowrunner.scripts")
 public record ScriptProperties(
         @DefaultValue("classpath*:flows/**/*.groovy") String location,
-        @DefaultValue("false") boolean editable,
-        @DefaultValue({"localhost", "127.0.0.1", "[::1]"}) Set<String> allowedHosts) {
+        @DefaultValue("false") boolean editable) {
 }

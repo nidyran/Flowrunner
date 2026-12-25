@@ -29,7 +29,6 @@ import dev.flowrunner.execution.FlowExecution;
 import dev.flowrunner.execution.FlowExecutionRegistry;
 import dev.flowrunner.execution.FlowStatus;
 import dev.flowrunner.script.InvalidScriptException;
-import dev.flowrunner.script.ScriptAccessException;
 import dev.flowrunner.script.StoredScript;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Covers {@link ScriptController} when scripts are editable: they are validated, saved, run without being saved and deleted, but only for requests addressed to an allowed host.
+ * Covers {@link ScriptController} when scripts are editable: they are validated, saved, run without being saved and deleted.
  */
 @SpringBootTest(properties = {
         "spring.config.location=classpath:/flow-test-execution.yaml",
@@ -52,7 +51,6 @@ import java.util.Map;
 @TestConstructor(autowireMode = AutowireMode.ALL)
 class ScriptControllerEditableTests {
 
-    private static final String HOST = "localhost:8080";
     private static final Map<String, String> CUSTOMER = Map.of("application", "customer");
 
     private final ScriptController scriptController;
@@ -61,41 +59,32 @@ class ScriptControllerEditableTests {
     @Test
     void scriptIsSavedListedAndDeleted() {
         ScriptDraft draft = new ScriptDraft("flow(type: 'from-api') { }", null, null);
-        scriptController.validate(HOST, draft);
-        assertThat(scriptController.list(HOST)).isEmpty();
+        scriptController.validate(draft);
+        assertThat(scriptController.list()).isEmpty();
 
-        scriptController.save(HOST, draft);
-        assertThat(scriptController.list(HOST)).extracting(StoredScript::type).containsExactly("from-api");
+        scriptController.save(draft);
+        assertThat(scriptController.list()).extracting(StoredScript::type).containsExactly("from-api");
 
-        scriptController.delete(HOST, "from-api");
-        assertThat(scriptController.list(HOST)).isEmpty();
+        scriptController.delete("from-api");
+        assertThat(scriptController.list()).isEmpty();
     }
 
     @Test
     void draftRunsWithoutBeingSaved() throws InterruptedException {
         String id = scriptController
-                .run(HOST, CUSTOMER, new ScriptDraft("flow(type: 'draft') { check params.a == '1', 'a' }", null, Map.of("a", "1")))
+                .run(CUSTOMER, new ScriptDraft("flow(type: 'draft') { check params.a == '1', 'a' }", null, Map.of("a", "1")))
                 .getHeaders()
                 .getFirst(FlowExecutorController.EXECUTION_ID);
         FlowExecution execution = executionRegistry.find(id).orElseThrow();
 
         assertThat(execution.await(Duration.ofSeconds(20))).isTrue();
         assertThat(execution.getStatus()).isEqualTo(FlowStatus.SUCCEEDED);
-        assertThat(scriptController.list(HOST)).isEmpty();
+        assertThat(scriptController.list()).isEmpty();
     }
 
     @Test
     void invalidDraftsAreRefused() {
-        assertThatThrownBy(() -> scriptController.validate(HOST, new ScriptDraft("1 + 1", null, null)))
+        assertThatThrownBy(() -> scriptController.validate(new ScriptDraft("1 + 1", null, null)))
                 .isInstanceOf(InvalidScriptException.class);
-    }
-
-    @Test
-    void otherHostsAreRefused() {
-        assertThatThrownBy(() -> scriptController.save("attacker.example:8080", new ScriptDraft("", null, null)))
-                .isInstanceOf(ScriptAccessException.class)
-                .hasMessage("Host not listed in flowrunner.scripts.allowed-hosts");
-        assertThatThrownBy(() -> scriptController.list("attacker.example"))
-                .isInstanceOf(ScriptAccessException.class);
     }
 }

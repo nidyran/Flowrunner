@@ -1,6 +1,16 @@
 spring:
   application:
     name: Flowrunner
+  ai:
+    mcp:
+      server:
+        # Lets AI agents list and run flows on /mcp
+        enabled: ${FLOWRUNNER_MCP:false}
+        name: flowrunner
+        protocol: STREAMABLE
+        instructions: >
+          Runs flows against configured systems. Call list-flows and list-paths first, then run-flow, and poll
+          flow-status until the flow has ended.
 
 server:
   # There is no login: only this machine can connect, unless another address is set

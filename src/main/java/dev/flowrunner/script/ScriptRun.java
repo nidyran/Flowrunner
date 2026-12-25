@@ -39,6 +39,7 @@ import org.codehaus.groovy.runtime.typehandling.DefaultTypeTransformation;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
@@ -142,7 +143,7 @@ public class ScriptRun {
                 .formParams(textOption(options, "form"))
                 .headers(textOption(options, "headers"))
                 .parts(mapOption(options, "parts"))
-                .payload(plain(options.get("body")));
+                .payload(plainValue(options.get("body")));
         if (options.get("contentType") != null) {
             request.contentType(options.get("contentType").toString());
         }
@@ -231,6 +232,16 @@ public class ScriptRun {
         handler.run(text(parameters));
     }
 
+    /** Queries the database of the current path. */
+    public List<Map<String, Object>> sql(String statement, Object... parameters) {
+        return tools.sqlClient().query(statement, plain(parameters));
+    }
+
+    /** Changes data in the database of the current path, and returns how many rows were affected. */
+    public int sqlUpdate(String statement, Object... parameters) {
+        return tools.sqlClient().update(statement, plain(parameters));
+    }
+
     /** Saves a document and links it from the log. */
     public String attach(String name, byte[] content) {
         return tools.documentStore().attach(name, content);
@@ -257,7 +268,7 @@ public class ScriptRun {
     }
 
     public void json(Object value) {
-        FlowExecutionLogger.json(tools.jsonMapper().writeValueAsString(plain(value)));
+        FlowExecutionLogger.json(tools.jsonMapper().writeValueAsString(plainValue(value)));
     }
 
     private Map<String, Object> view(Response response) {
@@ -306,7 +317,7 @@ public class ScriptRun {
     private static Map<String, Object> mapOption(Map<String, Object> options, String name) {
         Map<String, Object> values = new LinkedHashMap<>();
         if (options.get(name) instanceof Map<?, ?> map) {
-            map.forEach((key, value) -> values.put(key.toString(), plain(value)));
+            map.forEach((key, value) -> values.put(key.toString(), plainValue(value)));
         }
         return values;
     }
@@ -321,18 +332,22 @@ public class ScriptRun {
         return text;
     }
 
+    private static Object[] plain(Object[] values) {
+        return Arrays.stream(values).map(ScriptRun::plainValue).toArray();
+    }
+
     /**
      * Replaces interpolated Groovy strings by plain ones, at any depth.
      */
-    private static Object plain(Object value) {
+    private static Object plainValue(Object value) {
         return switch (value) {
             case null -> null;
             case Map<?, ?> map -> {
                 Map<String, Object> copy = new LinkedHashMap<>();
-                map.forEach((key, item) -> copy.put(key.toString(), plain(item)));
+                map.forEach((key, item) -> copy.put(key.toString(), plainValue(item)));
                 yield copy;
             }
-            case List<?> list -> list.stream().map(ScriptRun::plain).toList();
+            case List<?> list -> list.stream().map(ScriptRun::plainValue).toList();
             case CharSequence text -> text.toString();
             default -> value;
         };

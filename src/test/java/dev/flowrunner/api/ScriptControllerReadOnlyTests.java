@@ -48,7 +48,6 @@ import java.util.Map;
 @TestConstructor(autowireMode = AutowireMode.ALL)
 class ScriptControllerReadOnlyTests {
 
-    private static final String HOST = "127.0.0.1:8080";
     private static final ScriptDraft DRAFT = new ScriptDraft("flow(type: 'draft') { }", null, Map.of());
 
     private final ScriptController scriptController;
@@ -56,12 +55,12 @@ class ScriptControllerReadOnlyTests {
 
     @Test
     void scriptsCanOnlyBeRead() {
-        assertThat(scriptController.list(HOST)).extracting(StoredScript::type).containsExactly("bundled-greeting");
+        assertThat(scriptController.list()).extracting(StoredScript::type).containsExactly("bundled-greeting");
 
-        assertThatThrownBy(() -> scriptController.validate(HOST, DRAFT)).isInstanceOf(ScriptAccessException.class);
-        assertThatThrownBy(() -> scriptController.save(HOST, DRAFT)).isInstanceOf(ScriptAccessException.class);
-        assertThatThrownBy(() -> scriptController.run(HOST, Map.of(), DRAFT)).isInstanceOf(ScriptAccessException.class);
-        assertThatThrownBy(() -> scriptController.delete(HOST, "bundled-greeting"))
+        assertThatThrownBy(() -> scriptController.validate(DRAFT)).isInstanceOf(ScriptAccessException.class);
+        assertThatThrownBy(() -> scriptController.save(DRAFT)).isInstanceOf(ScriptAccessException.class);
+        assertThatThrownBy(() -> scriptController.run(Map.of(), DRAFT)).isInstanceOf(ScriptAccessException.class);
+        assertThatThrownBy(() -> scriptController.delete("bundled-greeting"))
                 .isInstanceOf(ScriptAccessException.class)
                 .hasMessage("Scripts are read-only, unless flowrunner.scripts.editable is true");
     }

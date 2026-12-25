@@ -52,3 +52,23 @@ jobs:
             git commit -m "Update coverage badge"
             git push
           fi
+
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t flowrunner .
+
+      - name: Check that the application answers
+        run: |
+          docker run -d --name flowrunner -p 127.0.0.1:8080:8080 flowrunner
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8080/api/flowrunner/handlers && exit 0
+            sleep 2
+          done
+          docker logs flowrunner
+          exit 1

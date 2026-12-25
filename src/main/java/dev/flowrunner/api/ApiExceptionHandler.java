@@ -25,6 +25,7 @@ package dev.flowrunner.api;
 import dev.flowrunner.execution.InvalidDimensionPathException;
 import dev.flowrunner.handlers.FlowNotFoundException;
 import dev.flowrunner.script.ScriptAccessException;
+import dev.flowrunner.validation.FlowConfigurationValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -40,7 +41,8 @@ import java.util.NoSuchElementException;
 @RestControllerAdvice(basePackages = "dev.flowrunner")
 public class ApiExceptionHandler {
 
-    @ExceptionHandler({InvalidDimensionPathException.class, IllegalArgumentException.class})
+    @ExceptionHandler({InvalidDimensionPathException.class, IllegalArgumentException.class,
+            FlowConfigurationValidationException.class})
     public ResponseEntity<ProblemDetail> onInvalidRequest(RuntimeException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception);
     }

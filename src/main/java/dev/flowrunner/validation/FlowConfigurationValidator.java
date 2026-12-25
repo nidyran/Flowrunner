@@ -53,9 +53,16 @@ public class FlowConfigurationValidator {
     private final FlowProperties flowProperties;
 
     public void validate() {
+        validate(flowProperties.configuration());
+    }
+
+    /**
+     * Validates instances that are not in use yet.
+     */
+    public void validate(List<FlowDimensionInstance> configuration) {
         List<String> errors = new ArrayList<>();
         validateSchema(flowProperties.dimensions(), Strings.EMPTY, List.of(), errors);
-        validateConfiguration(flowProperties.dimensions(), flowProperties.configuration(), Strings.EMPTY, errors);
+        validateConfiguration(flowProperties.dimensions(), configuration, Strings.EMPTY, errors);
         if (!errors.isEmpty()) {
             throw new FlowConfigurationValidationException(errors);
         }

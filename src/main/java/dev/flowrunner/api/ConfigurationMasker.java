@@ -40,7 +40,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ConfigurationMasker {
 
-    static final String MASK = "***";
+    public static final String MASK = "***";
 
     private final ApiProperties apiProperties;
 

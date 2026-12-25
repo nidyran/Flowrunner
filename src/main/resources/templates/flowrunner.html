@@ -538,6 +538,7 @@
                         <button class="sidebar-icon-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showConfigurationModal()" title="Configuration"><i class="fas fa-sliders-h"></i></button>
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
@@ -630,6 +631,7 @@
                         <button class="sidebar-icon-btn" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showConfigurationModal()" title="Configuration"><i class="fas fa-sliders-h"></i></button>
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
@@ -819,6 +821,19 @@
             <button class="btn-secondary" onclick="downloadDocument()"><i class="fas fa-download"></i> Download</button>
             <button class="btn-secondary" onclick="openDocumentInNewTab()">Open in New Tab</button>
             <button class="btn-secondary" onclick="closeDocumentModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Configuration Modal -->
+<div class="modal-overlay" id="configurationModal">
+    <div class="modal" style="max-width:960px;width:90vw;">
+        <div class="modal-header"><div class="modal-title"><i class="fas fa-sliders-h"></i> Configuration</div><button class="modal-close" onclick="closeModal('configurationModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
+        <div class="modal-content">
+            <p>Dimension instances flows run against. Hidden values shown as *** keep their current value.</p>
+            <textarea id="configurationEditor" aria-label="Dimension instances" spellcheck="false" style="width:100%;height:50vh;font-family:monospace;white-space:pre;overflow:auto;"></textarea>
+            <p id="configurationMessage" role="status" style="white-space:pre-wrap;min-height:1.5em;"></p>
+            <div class="button-group"><button class="btn-primary" onclick="saveConfiguration()">Save</button></div>
         </div>
     </div>
 </div>
@@ -2283,6 +2298,24 @@
     /* ══════════════════════════════════════════════════════════════
        MODALS
     ══════════════════════════════════════════════════════════════ */
+    /* ── Configuration ── */
+    function showConfigurationModal() {
+        document.getElementById('configurationEditor').value = JSON.stringify(configRoots, null, 2);
+        document.getElementById('configurationMessage').textContent = '';
+        document.getElementById('configurationModal').classList.add('active');
+    }
+
+    async function saveConfiguration() {
+        const message = document.getElementById('configurationMessage');
+        try {
+            await callJsonApi(CONFIG_URL, 'PUT', JSON.parse(document.getElementById('configurationEditor').value));
+            await loadConfig();
+            ['flow', 'api', 'userSwitcher'].forEach(tab => setSelections(tab, selections[tab]));
+            showConfigurationModal();
+            message.textContent = 'Saved.';
+        } catch (e) { message.textContent = e.message; }
+    }
+
     /* ── Flow scripts ── */
     const NEW_SCRIPT = `flow(type: 'my-flow', name: 'My flow') {
     step('first') {
@@ -2293,7 +2326,7 @@
 `;
     let scripts = [];
 
-    async function callScriptApi(url, method = 'GET', body = null) {
+    async function callJsonApi(url, method = 'GET', body = null) {
         const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
         if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || `HTTP ${res.status}`);
         return res.status === 204 ? null : res.json();
@@ -2312,7 +2345,7 @@
     }
 
     async function reloadScripts(type) {
-        scripts = await callScriptApi('/api/scripts');
+        scripts = await callJsonApi('/api/scripts');
         const select = document.getElementById('scriptSelect');
         select.replaceChildren(new Option('New script', ''), ...scripts.map(s => new Option(`${s.name} (${s.source.toLowerCase()})`, s.type)));
         openScript(scripts.some(s => s.type === type) ? type : '');
@@ -2339,12 +2372,12 @@
     }
 
     function validateScript() {
-        return reportScriptAction(async () => { await callScriptApi('/api/scripts/validate', 'POST', scriptDraft()); return 'The script is valid.'; });
+        return reportScriptAction(async () => { await callJsonApi('/api/scripts/validate', 'POST', scriptDraft()); return 'The script is valid.'; });
     }
 
     function saveScript() {
         return reportScriptAction(async () => {
-            const saved = await callScriptApi('/api/scripts', 'PUT', scriptDraft());
+            const saved = await callJsonApi('/api/scripts', 'PUT', scriptDraft());
             await reloadScripts(saved.type);
             await refreshFlows();
             return 'Saved.';
@@ -2355,7 +2388,7 @@
         const type = document.getElementById('scriptSelect').value;
         if (!confirm(`Delete your version of the script "${type}"?`)) return;
         return reportScriptAction(async () => {
-            await callScriptApi(`/api/scripts/${encodeURIComponent(type)}`, 'DELETE');
+            await callJsonApi(`/api/scripts/${encodeURIComponent(type)}`, 'DELETE');
             await reloadScripts(type);
             await refreshFlows();
             return 'Deleted.';
@@ -2369,7 +2402,7 @@
             try { input = JSON.parse(document.getElementById('requestBody').value || '{}'); }
             catch { throw new Error('The parameters of the Flow page are not valid JSON.'); }
             const draft = { ...scriptDraft(), input };
-            await callScriptApi('/api/scripts/validate', 'POST', draft);
+            await callJsonApi('/api/scripts/validate', 'POST', draft);
             closeModal('scriptsModal');
             flowExecutor.execute(`/api/scripts/run?${dimensionQueryString('flow')}`, draft);
             return '';

@@ -27,7 +27,6 @@ import groovy.lang.GroovyRuntimeException;
 import groovy.lang.GroovyShell;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.codehaus.groovy.control.CompilationFailedException;
 import org.codehaus.groovy.control.CompilerConfiguration;
 import org.codehaus.groovy.control.customizers.ImportCustomizer;
 import org.springframework.stereotype.Component;
@@ -77,7 +76,7 @@ public class ScriptCompiler {
             FlowScript script = (FlowScript) shell.parse(source, "FlowScript.groovy");
             script.run();
             return script;
-        } catch (CompilationFailedException | GroovyRuntimeException e) {
+        } catch (GroovyRuntimeException e) {
             throw new InvalidScriptException(List.of("Invalid script: " + e.getMessage()));
         }
     }

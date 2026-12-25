@@ -237,7 +237,7 @@ public class ListOrdersHandler implements FlowRunnerHandler {
 | `POST /flow/executor/update-configuration` | Change the user of a path until the next restart |
 | `GET /download/{name}` | Open a document a flow saved with `DocumentStore.attach(name, content)`, linked from its log |
 
-There is no login, so the application only accepts connections from its own machine unless `FLOWRUNNER_ADDRESS` is set.
+There is no login, so the application only accepts connections from its own machine unless `FLOWRUNNER_ADDRESS` is set. In that case, also list its host name in `flowrunner.api.allowed-hosts`.
 
 ### Flows as scripts
 
@@ -268,10 +268,28 @@ flow(type: 'create-order', name: 'Create an order', module: 'Orders', supports: 
 | `save`, `set` | Keep values, read as `steps.<id>.<name>` and `vars.<name>` |
 | `switchTo dimension, key`, `login`, `logout`, `incognito` | Change the path or the session |
 | `runFlow type, name: value` | Run another flow in the same session |
+| `sql statement, values...`, `sqlUpdate statement, values...` | Query or change the database of the path, with `?` for each value. The PostgreSQL driver is included |
 | `attach name, bytes`, `info`, `success`, `warn`, `json` | Write to the log |
 | `params`, `path`, `attribute(name)`, `bean(Class)`, `uuid()` | Parameters, current path and its attributes, Spring beans |
 
 With `flowrunner.scripts.editable: true`, scripts can also be written and run from the UI. **A script can do anything the application can**, so only enable it where everyone who can reach the application may control its machine account.
+
+### Changing the configuration at runtime
+
+`PUT /api/flowrunner/config` replaces the dimension instances, after validating them; the UI has an editor for it. They are saved as `configuration.json` in the storage directory, **in plain text, passwords included**, and win over the properties from then on. Delete that file to return to the properties.
+
+### AI agents
+
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `cancel-flow`, `run-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+
+### Docker
+
+```shell
+docker build -t flowrunner .
+docker run --rm -p 127.0.0.1:8080:8080 -v flowrunner:/data flowrunner
+```
+
+The image listens on every address of its container, so publish its port on `127.0.0.1` only, as above, unless its network is trusted.
 
 ### Attributes used by the engine
 
@@ -285,6 +303,7 @@ The engine reads these `metadata` entries. Each is inherited from the levels abo
 | `tags` | Comma-separated list; a flow only runs where all its `tags()` are present. Tags of all levels add up |
 | `brave` | Whether preconditions that need it may change the target system |
 | `suite` | Whether suites run on the path |
+| `jdbc-url`, `jdbc-username`, `jdbc-password` | Database used by `SqlClient` and the script verbs `sql` and `sqlUpdate`. Keep the password out of the URL, which isn't hidden |
 
 The configuration endpoint hides sensitive values. The log does not: it shows requests in full, including tokens.
 
@@ -357,7 +376,7 @@ The exit code is `1` when a flow failed or when there was no flow to run.
 | `flowrunner.headless.enabled` | boolean | `false` | Whether the application runs the suite once and exits. |
 | `flowrunner.scripts.location` | string | `classpath*:flows/**/*.groovy` | Where the scripts shipped with the application are. |
 | `flowrunner.scripts.editable` | boolean | `false` | Whether scripts can be written and run over HTTP, see the warning above. |
-| `flowrunner.scripts.allowed-hosts` | set | `localhost`, `127.0.0.1`, `[::1]` | Host names the script endpoints answer to. |
+| `flowrunner.api.allowed-hosts` | set | `localhost`, `127.0.0.1`, `[::1]` | Host names the application answers to. Add its public name when it is reached from other machines. |
 
 ## Known issues
 

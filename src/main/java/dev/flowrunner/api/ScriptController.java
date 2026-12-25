@@ -34,7 +34,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -54,24 +53,24 @@ public class ScriptController {
     private final ScriptService scriptService;
 
     @GetMapping
-    public List<StoredScript> list(@RequestHeader("Host") String host) {
-        return scriptService.list(host);
+    public List<StoredScript> list() {
+        return scriptService.list();
     }
 
     @PostMapping(value = "/validate", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Void> validate(@RequestHeader("Host") String host, @RequestBody ScriptDraft draft) {
-        scriptService.validate(host, draft);
+    public ResponseEntity<Void> validate(@RequestBody ScriptDraft draft) {
+        scriptService.validate(draft);
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public StoredScript save(@RequestHeader("Host") String host, @RequestBody ScriptDraft draft) {
-        return scriptService.save(host, draft);
+    public StoredScript save(@RequestBody ScriptDraft draft) {
+        return scriptService.save(draft);
     }
 
     @DeleteMapping("/{type}")
-    public ResponseEntity<Void> delete(@RequestHeader("Host") String host, @PathVariable String type) {
-        scriptService.delete(host, type);
+    public ResponseEntity<Void> delete(@PathVariable String type) {
+        scriptService.delete(type);
         return ResponseEntity.noContent().build();
     }
 
@@ -83,10 +82,10 @@ public class ScriptController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<Flux<FlowExecutionLogger.LogEntry>> run(
-            @RequestHeader("Host") String host,
+            ,
             @RequestParam Map<String, String> parameters,
             @RequestBody ScriptDraft draft) {
-        FlowExecution execution = scriptService.run(host, parameters, draft);
+        FlowExecution execution = scriptService.run(parameters, draft);
         return ResponseEntity.ok()
                 .header(FlowExecutorController.EXECUTION_ID, execution.getId())
                 .body(execution.stream());

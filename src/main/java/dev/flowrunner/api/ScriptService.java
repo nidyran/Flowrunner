@@ -35,8 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Guards the scripts: a request must be addressed to an allowed host, and anything compiling a script, which already
- * runs code, also needs scripts to be editable.
+ * Guards the scripts: anything compiling one, which already runs code, needs them to be editable.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,41 +46,33 @@ public class ScriptService {
     private final ScriptProperties scriptProperties;
     private final FlowExecutorService flowExecutorService;
 
-    public List<StoredScript> list(String host) {
-        requireAllowed(host);
+    public List<StoredScript> list() {
         return scriptStore.findAll();
     }
 
-    public void validate(String host, ScriptDraft draft) {
-        requireEditable(host);
+    public void validate(ScriptDraft draft) {
+        requireEditable();
         scriptCompiler.compile(draft.script());
     }
 
-    public StoredScript save(String host, ScriptDraft draft) {
-        requireEditable(host);
+    public StoredScript save(ScriptDraft draft) {
+        requireEditable();
         return scriptStore.save(draft.script(), draft.revision());
     }
 
-    public void delete(String host, String type) {
-        requireEditable(host);
+    public void delete(String type) {
+        requireEditable();
         scriptStore.delete(type);
     }
 
-    public FlowExecution run(String host, Map<String, String> parameters, ScriptDraft draft) {
-        requireEditable(host);
+    public FlowExecution run(Map<String, String> parameters, ScriptDraft draft) {
+        requireEditable();
         return flowExecutorService.runFlow(scriptCompiler.compile(draft.script()), parameters, draft.input());
     }
 
-    private void requireEditable(String host) {
-        requireAllowed(host);
+    private void requireEditable() {
         if (!scriptProperties.editable()) {
             throw new ScriptAccessException("Scripts are read-only, unless flowrunner.scripts.editable is true");
-        }
-    }
-
-    private void requireAllowed(String host) {
-        if (!scriptProperties.allowedHosts().contains(host.replaceFirst(":\\d+$", ""))) {
-            throw new ScriptAccessException("Host not listed in flowrunner.scripts.allowed-hosts");
         }
     }
 }
