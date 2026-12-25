@@ -1,0 +1,8 @@
+# Runs the suite once and exits: java -jar flowrunner.jar --spring.profiles.active=headless
+spring:
+  main:
+    web-application-type: none
+
+flowrunner:
+  headless:
+    enabled: true

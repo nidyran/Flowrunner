@@ -23,13 +23,19 @@
 package dev.flowrunner.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.nio.file.Path;
 
 /**
- * @param directory where reports and everything saved from the UI are kept
+ * @param directory where reports and everything saved from the UI are kept, {@code .flowrunner} in the home directory
+ *                  of the user by default
  */
 @ConfigurationProperties(prefix = "flowrunner.storage")
-public record StorageProperties(@DefaultValue("${user.home}/.flowrunner") Path directory) {
+public record StorageProperties(Path directory) {
+
+    public StorageProperties {
+        if (directory == null) {
+            directory = Path.of(System.getProperty("user.home"), ".flowrunner");
+        }
+    }
 }

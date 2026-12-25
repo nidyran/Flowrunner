@@ -37,6 +37,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestConstructor.AutowireMode;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,10 @@ import java.util.Map;
  * Covers {@link SuiteRunner}: only paths open to suites and non-manual flows are planned, the figures of a suite with
  * passed, failed and skipped flows, stopping at the first failure, resuming from a flow, and interruption.
  */
-@SpringBootTest(properties = "spring.config.location=classpath:/flow-test-execution.yaml")
+@SpringBootTest(properties = {
+        "spring.config.location=classpath:/flow-test-execution.yaml",
+        "flowrunner.samples.enabled=false"
+})
 @RequiredArgsConstructor
 @TestConstructor(autowireMode = AutowireMode.ALL)
 class SuiteRunnerTests {
@@ -90,10 +94,24 @@ class SuiteRunnerTests {
     @Test
     void interruptionReturnsWhatRanSoFar() {
         Thread caller = Thread.currentThread();
-        SuiteResult result = suiteRunner.run(new SuiteOptions(false, "passing", flow -> caller.interrupt()));
+        SuiteResult result = suiteRunner.run(new SuiteOptions(false, "passing", flow -> {
+            caller.interrupt();
+            waitForInterruption();
+        }));
 
         assertThat(Thread.interrupted()).isTrue();
-        assertThat(result.flows()).hasSizeLessThan(3).isNotEmpty();
+        assertThat(result.flows()).extracting(FlowReport::type).containsExactly("passing");
+    }
+
+    /**
+     * Holds the suite until its interruption reached the thread running the flows.
+     */
+    private static void waitForInterruption() {
+        try {
+            Thread.sleep(Duration.ofSeconds(10));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @TestConfiguration

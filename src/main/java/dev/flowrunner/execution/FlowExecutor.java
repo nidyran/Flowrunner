@@ -113,6 +113,8 @@ public class FlowExecutor {
         logger.setSkipped(false);
         try (ExecutionWatchdog _ = new ExecutionWatchdog(logger, executionProperties.timeout())) {
             execute(handler, path, parameters);
+            // The flow may have swallowed the interruption and returned as if nothing happened
+            logger.checkNotCancelled();
         } catch (Throwable e) {
             logFailure(e);
         } finally {

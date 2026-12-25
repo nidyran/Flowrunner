@@ -249,6 +249,7 @@ The engine reads these `metadata` entries. Each is inherited from the levels abo
 | `version` | Integer compared with the `sinceVersion()` and `untilVersion()` of flows and preconditions |
 | `tags` | Comma-separated list; a flow only runs where all its `tags()` are present. Tags of all levels add up |
 | `brave` | Whether preconditions that need it may change the target system |
+| `suite` | Whether suites run on the path |
 
 The configuration endpoint hides sensitive values. The log does not: it shows requests in full, including tokens.
 
@@ -260,6 +261,30 @@ The configuration endpoint hides sensitive values. The log does not: it shows re
 | `RequestCustomizer` | Adjusts every request, e.g. adds a header |
 | `FlowFilter` | REST Assured filter for the paths it supports, e.g. signs requests |
 | `Precondition` | Returned by a flow: checked before it runs, may adjust the target system or skip the flow |
+
+## Suites and reports
+
+A suite runs every non-manual flow on every path open to it. Paths have to opt in with the attribute `suite: true`, so that a suite never reaches a system nobody meant it to.
+
+Each run is stored under `flowrunner.storage.directory` as a web page, a JUnit XML file and a JSON summary. Reports contain the log of every flow, including request headers and bodies, so treat them as confidential.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /reports/run`, `POST /reports/cancel` | Start or stop a suite; `409` when one is already running, or none is |
+| `GET /reports?page=0&size=20` | Stored reports, latest first |
+| `GET /reports/latest`, `GET /reports/{name}` | A report as a web page |
+| `GET /reports/{name}/junit` | A report as JUnit XML |
+| `GET /reports/status` | Progress and schedule |
+| `PUT /reports/schedule` | Change the schedule, e.g. `{"enabled": true, "intervalSeconds": 3600}`. It survives restarts and wins over the properties |
+| `GET /api/stats`, `DELETE /api/stats` | Counts of flows and responses since the last reset |
+
+To run the suite once from a build server, without the web application:
+
+```shell
+java -jar flowrunner.jar --spring.profiles.active=headless
+```
+
+The exit code is `1` when a flow failed or when there was no flow to run.
 
 ## Properties
 
@@ -283,6 +308,18 @@ The configuration endpoint hides sensitive values. The log does not: it shows re
 | `flowrunner.http.read-timeout` | duration | `30s` | Longest time to wait for a response. |
 | `flowrunner.http.relaxed-https` | boolean | `false` | Whether certificates are accepted without being verified. |
 | `flowrunner.api.masked-keys` | list | `password`, `secret`, `token`, `authorization`, `api-key` | Metadata whose key contains one of these words is hidden by the configuration endpoint. |
+| `flowrunner.suite.parallelism` | integer | `1` | How many flows of a suite run at the same time. |
+| `flowrunner.storage.directory` | path | `.flowrunner` in the home directory | Where reports, the schedule and statistics are kept. |
+| `flowrunner.reports.max-reports` | integer | `100` | How many reports are kept; older ones are deleted. |
+| `flowrunner.reports.schedule.enabled` | boolean | `false` | Whether suites run on a schedule, until another one is saved. |
+| `flowrunner.reports.schedule.interval` | duration | `1h` | Time between two scheduled suites. |
+| `flowrunner.reports.schedule.initial-delay` | duration | `1m` | Time between startup and the first scheduled suite. |
+| `flowrunner.reports.ntfy.enabled` | boolean | `false` | Whether the figures of each report are sent to an [ntfy](https://ntfy.sh) topic. |
+| `flowrunner.reports.ntfy.url` | string | `https://ntfy.sh` | Address of the ntfy server. |
+| `flowrunner.reports.ntfy.topic` | string | — | Topic the figures are sent to. |
+| `flowrunner.reports.ntfy.report-base-url` | string | — | Public address of this application, to link the report from the notification. |
+| `flowrunner.samples.enabled` | boolean | `true` | Whether the sample flows are available. |
+| `flowrunner.headless.enabled` | boolean | `false` | Whether the application runs the suite once and exits. |
 
 ## Known issues
 

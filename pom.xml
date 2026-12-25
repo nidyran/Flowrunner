@@ -197,6 +197,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>@{argLine} -Xshare:off -javaagent:${org.mockito:mockito-core:jar}</argLine>
+                    <systemPropertyVariables>
+                        <!-- Keeps the tests away from the files of the user -->
+                        <flowrunner.storage.directory>${project.build.directory}/flowrunner-storage</flowrunner.storage.directory>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <!--

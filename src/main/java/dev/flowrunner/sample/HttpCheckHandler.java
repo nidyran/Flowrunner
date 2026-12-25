@@ -28,6 +28,7 @@ import dev.flowrunner.http.FlowRequestFactory;
 import dev.flowrunner.logger.FlowExecutionLogger;
 import io.restassured.response.Response;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -37,6 +38,7 @@ import java.util.Map;
  * Sample flow sending one request to the system behind the selected dimension path.
  */
 @Component
+@ConditionalOnBooleanProperty(name = "flowrunner.samples.enabled", matchIfMissing = true)
 @RequiredArgsConstructor
 public class HttpCheckHandler implements FlowRunnerHandler {
 

@@ -26,6 +26,7 @@ import dev.flowrunner.execution.SessionManager;
 import dev.flowrunner.handlers.DimensionPattern;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -34,6 +35,7 @@ import java.util.Map;
  * @author nidhal.ben-yarou on 7/9/2026
  */
 @Component
+@ConditionalOnBooleanProperty(name = "flowrunner.samples.enabled", matchIfMissing = true)
 @RequiredArgsConstructor
 public class AuthenticationHandler implements FlowRunnerHandler {
 

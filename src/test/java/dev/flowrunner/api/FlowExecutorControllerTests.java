@@ -192,11 +192,14 @@ class FlowExecutorControllerTests {
     }
 
     private Response post(String path, String body) {
-        return given().port(port)
+        Response response = given().port(port)
                 .contentType("application/json")
                 .accept("text/event-stream")
                 .body(body)
                 .post(path);
+        // A stream only ends with its flow, so reading it all waits for the flow
+        response.asString();
+        return response;
     }
 
     @TestConfiguration
