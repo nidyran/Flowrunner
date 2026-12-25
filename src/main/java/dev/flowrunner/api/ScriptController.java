@@ -82,7 +82,6 @@ public class ScriptController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<Flux<FlowExecutionLogger.LogEntry>> run(
-            ,
             @RequestParam Map<String, String> parameters,
             @RequestBody ScriptDraft draft) {
         FlowExecution execution = scriptService.run(parameters, draft);

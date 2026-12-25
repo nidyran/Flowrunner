@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * @param maskedKeys metadata whose key contains one of these words is hidden by the configuration endpoint
+ * @param maskedKeys   metadata whose key contains one of these words is hidden by the configuration endpoint
  * @param allowedHosts host names the application answers to
  */
 @ConfigurationProperties(prefix = "flowrunner.api")
