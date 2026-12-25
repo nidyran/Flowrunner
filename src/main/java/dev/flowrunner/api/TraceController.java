@@ -25,6 +25,7 @@ package dev.flowrunner.api;
 import dev.flowrunner.trace.OtlpReader;
 import dev.flowrunner.trace.TraceSpan;
 import dev.flowrunner.trace.TraceStore;
+import dev.flowrunner.trace.TraceSummary;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -55,6 +56,11 @@ public class TraceController {
             @RequestHeader(name = HttpHeaders.CONTENT_ENCODING, defaultValue = "identity") String encoding) {
         traceStore.add(otlpReader.read(export, encoding));
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/api/traces")
+    public List<TraceSummary> list() {
+        return traceStore.findAll();
     }
 
     @GetMapping("/api/traces/{traceId}")

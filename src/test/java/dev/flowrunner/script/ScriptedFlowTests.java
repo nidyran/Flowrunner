@@ -46,15 +46,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Covers flows written as Groovy scripts, against a small target API served by this test:
  * <ul>
  *   <li>requests, checks, values shared between steps, polling and running another flow</li>
+ *   <li>reading every page of a list, and uploading generated files</li>
  *   <li>failed steps, continuing after a failure, and cancellation by the time limit while waiting</li>
  *   <li>defaults and missing parameters, switching dimension, and misspelt options</li>
  *   <li>scripts that can't be loaded, with all their errors</li>
@@ -117,6 +122,61 @@ class ScriptedFlowTests {
         assertThat(first).contains("Fake data seed: 42").anyMatch(message -> message.matches("hello \\S.*"));
         assertThat(messages(run(script, Map.of("seed", "42"))))
                 .containsAll(first.stream().filter(message -> message.startsWith("hello")).toList());
+    }
+
+    @Test
+    void everyPageIsReadUntilAShorterOne() throws InterruptedException {
+        FlowExecution execution = run("""
+                flow(type: 'paging') {
+                    def all = apiPages(GET, '/items', items: '/content', pageSize: 2)
+                    info "items ${all*.id}"
+                    info "at most ${apiPages(GET, '/items', items: '/content', pageSize: 2, maxPages: 1).size()}"
+                }
+                """, Map.of());
+
+        assertThat(messages(execution))
+                .contains("items [0, 1, 2, 3, 4]", "at most 2", "Stopped after 1 pages, there may be more");
+    }
+
+    @Test
+    void misconfiguredPagingIsReported() throws InterruptedException {
+        assertThat(messages(run("flow(type: 'same') { info apiPages(GET, '/items', items: '/content', "
+                + "page: 'offset', size: 'size', pageSize: 2).size() }", Map.of())))
+                .contains("The API returned the same page twice: check the parameter 'offset'", "2");
+        assertThat(messages(run("flow(type: 'nowhere') { apiPages(GET, '/items', items: '/data') }", Map.of())))
+                .contains("IllegalStateException: The page holds no array at '/data'");
+        assertThat(messages(run("flow(type: 'empty') { apiPages(GET, '/items', pageSize: 0) }", Map.of())))
+                .contains("IllegalArgumentException: The page size and the maximum of pages must be at least 1");
+    }
+
+    @Test
+    void generatedFilesAreUploadedAndLinked() throws InterruptedException {
+        FlowExecution execution = run("""
+                flow(type: 'upload') {
+                    [file('png', width: 20, height: 10), file('jpeg'), file('txt', text: 'hello', size: 12), file('pdf', text: 'a (b)', size: 5000)].each {
+                        def r = api POST, '/upload', parts: [document: it]
+                        info "received ${r.body.name} ${r.body.type} ${r.body.size >= 5000} ${r.body.start}"
+                    }
+                    attach file('txt', text: 'kept')
+                }
+                """, Map.of("seed", "7"));
+
+        assertThat(execution.getStatus()).isEqualTo(FlowStatus.SUCCEEDED);
+        assertThat(messages(execution))
+                .contains(
+                        "received generated.txt text/plain false hello hello ",
+                        "received generated.pdf application/pdf true %PDF-1.4\n%pp",
+                        "Document saved: generated.txt")
+                .anyMatch(message -> message.startsWith("received generated.png image/png"))
+                .anyMatch(message -> message.startsWith("received generated.jpeg image/jpeg"));
+    }
+
+    @Test
+    void impossibleFilesAreRefused() throws InterruptedException {
+        assertThat(messages(run("flow(type: 'kind') { file('docx') }", Map.of())))
+                .contains("IllegalArgumentException: Unknown kind of file 'docx', use png, jpeg, txt or pdf");
+        assertThat(messages(run("flow(type: 'side') { file('png', width: 0) }", Map.of())))
+                .contains("IllegalArgumentException: width must be between 1 and 4000");
     }
 
     @Test
@@ -279,6 +339,23 @@ class ScriptedFlowTests {
         Map<String, Object> ready() {
             calls++;
             return Map.of("calls", calls);
+        }
+
+        @GetMapping("/items")
+        Map<String, Object> items(@RequestParam(defaultValue = "0") int page, @RequestParam int size) {
+            return Map.of("content", IntStream.range(page * size, Math.min(5, (page + 1) * size))
+                    .mapToObj(id -> Map.of("id", id))
+                    .toList());
+        }
+
+        @PostMapping("/upload")
+        Map<String, Object> upload(@RequestParam MultipartFile document) throws IOException {
+            String content = new String(document.getBytes(), StandardCharsets.ISO_8859_1);
+            return Map.of(
+                    "name", document.getOriginalFilename(),
+                    "type", document.getContentType(),
+                    "size", document.getSize(),
+                    "start", content.substring(0, Math.min(12, content.length())));
         }
     }
 }

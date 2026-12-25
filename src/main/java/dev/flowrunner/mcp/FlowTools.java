@@ -26,6 +26,8 @@ import dev.flowrunner.api.ExecutionStatus;
 import dev.flowrunner.api.FlowExecutorService;
 import dev.flowrunner.api.ScriptDraft;
 import dev.flowrunner.api.ScriptService;
+import dev.flowrunner.api.SessionService;
+import dev.flowrunner.api.SessionSummary;
 import dev.flowrunner.catalog.ApiCatalog;
 import dev.flowrunner.catalog.ApiOperation;
 import dev.flowrunner.execution.DimensionPath;
@@ -38,7 +40,9 @@ import dev.flowrunner.logger.FlowExecutionLogger.LogEntry;
 import dev.flowrunner.logger.FlowExecutionLogger.LogEntryType;
 import dev.flowrunner.report.ReportPage;
 import dev.flowrunner.report.ReportService;
+import dev.flowrunner.script.InvalidScriptException;
 import dev.flowrunner.script.StoredScript;
+import dev.flowrunner.stats.StatsService;
 import dev.flowrunner.trace.TraceRequestCustomizer;
 import dev.flowrunner.trace.TraceSpan;
 import dev.flowrunner.trace.TraceStore;
@@ -77,6 +81,8 @@ public class FlowTools {
     private final ScriptService scriptService;
     private final ApiCatalog apiCatalog;
     private final TraceStore traceStore;
+    private final StatsService statsService;
+    private final SessionService sessionService;
     private final JsonMapper jsonMapper;
 
     @McpTool(name = "list-paths", description = "List the dimension paths flows can run on, e.g. dev.customer.web.",
@@ -237,6 +243,41 @@ public class FlowTools {
             @McpToolParam(description = "Revision of the script it replaces, as returned by list-scripts.",
                     required = false) String revision) {
         return scriptService.save(new ScriptDraft(script, revision, null));
+    }
+
+    @McpTool(name = "validate-script", description = "Check that a flow script can be loaded, without saving or "
+            + "running it. Returns its errors, or nothing when it is valid. Refused unless scripts are editable.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public List<String> validateScript(@McpToolParam(description = "Source of the script.") String script) {
+        try {
+            scriptService.validate(new ScriptDraft(script, null, null));
+            return List.of();
+        } catch (InvalidScriptException e) {
+            return e.getMessage().lines().toList();
+        }
+    }
+
+    @McpTool(name = "delete-script", description = "Delete a saved flow script. Refused unless scripts are editable.")
+    public void deleteScript(@McpToolParam(description = "Type of its flow, as returned by list-scripts.") String type) {
+        scriptService.delete(type);
+    }
+
+    @McpTool(name = "get-statistics", description = "Runs, failures and durations of each flow, and responses by "
+            + "status, since the figures were last reset.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public StatsService.Stats getStatistics() {
+        return statsService.snapshot();
+    }
+
+    @McpTool(name = "list-sessions", description = "Logged-in sessions kept for later flows, without their secrets.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public List<SessionSummary> listSessions() {
+        return sessionService.list();
+    }
+
+    @McpTool(name = "clear-sessions", description = "Forget every session, so that the next flows log in again.")
+    public void clearSessions() {
+        sessionService.clear();
     }
 
     private JsonNode parse(String body) {

@@ -79,6 +79,24 @@
             display: flex; align-items: center; justify-content: center;
             transition: var(--transition);
         }
+        .insights-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+        .insights-tabs [aria-pressed="true"] { border-color: var(--primary-color); color: var(--primary-color); }
+        .insights-hint { margin: 0 0 12px; color: var(--text-muted); }
+        .insights-table { width: 100%; text-align: left; border-collapse: collapse; }
+        .insights-table th, .insights-table td { padding: 8px; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
+        .insights-table th { white-space: nowrap; }
+        .insights-tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        .insights-tiles div { flex: 1 1 140px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; }
+        .insights-tiles span { display: block; color: var(--text-muted); font-size: 12px; }
+        .insights-tiles strong { font-size: 22px; }
+        .span-row summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 72px; gap: 12px; align-items: center; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--border-color); }
+        .span-name { overflow-wrap: anywhere; }
+        .span-name small { color: var(--text-muted); }
+        .span-error { color: var(--error-color); white-space: nowrap; }
+        .span-track { position: relative; height: 10px; }
+        .span-bar { position: absolute; top: 0; height: 10px; border-radius: 3px; background: var(--primary-color); }
+        .span-bar.failed { background: var(--error-color); }
+        .span-time { text-align: right; font-variant-numeric: tabular-nums; }
         .sidebar-icon-btn:hover { background: var(--secondary-color); border-color: var(--primary-color); color: var(--primary-color); }
         .sidebar-icon-btn.user-switch-btn { background: rgba(59,130,246,0.1); border-color: var(--primary-color); color: var(--primary-color); }
         .sidebar-icon-btn.user-switch-btn:hover { background: rgba(59,130,246,0.2); }
@@ -542,6 +560,7 @@
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -636,6 +655,7 @@
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -855,6 +875,22 @@
                 <button class="btn-secondary" onclick="saveScript()">Save</button>
                 <button class="btn-secondary" id="scriptDeleteBtn" onclick="deleteScript()">Delete</button>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Insights Modal -->
+<div class="modal-overlay" id="insightsModal">
+    <div class="modal" style="max-width:960px;width:94vw;">
+        <div class="modal-header"><div class="modal-title"><i class="fas fa-search"></i> Insights</div><button class="modal-close" onclick="closeModal('insightsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
+        <div class="modal-content">
+            <div class="insights-tabs" id="insightsTabs">
+                <button class="copy-btn" data-insight="operations">API operations</button>
+                <button class="copy-btn" data-insight="traces">Traces</button>
+                <button class="copy-btn" data-insight="statistics">Statistics</button>
+                <button class="copy-btn" data-insight="sessions">Sessions</button>
+            </div>
+            <div id="insightsBody"></div>
         </div>
     </div>
 </div>
@@ -2332,6 +2368,169 @@
     const EXECUTIONS_URL = '/api/executions';
 
     function isModalOpen(id) { return document.getElementById(id).classList.contains('active'); }
+
+    // ── Insights: API operations, traces, statistics and sessions ──
+    let insightRequest = 0; // the answer to a former tab or search is dropped
+    const INSIGHTS = { operations: showOperations, traces: showTraces, statistics: showStatistics, sessions: showSessions };
+    document.querySelectorAll('[data-insight]').forEach(b => b.onclick = () => openInsight(b.dataset.insight));
+
+    function showInsightsModal() {
+        document.getElementById('insightsModal').classList.add('active');
+        openInsight('operations');
+    }
+    function openInsight(name) {
+        document.querySelectorAll('[data-insight]').forEach(b => b.setAttribute('aria-pressed', b.dataset.insight === name));
+        INSIGHTS[name]();
+    }
+    async function loadInsight(target, url, render) {
+        const request = ++insightRequest;
+        target.textContent = 'Loading…';
+        try {
+            const data = await callJsonApi(url);
+            if (request === insightRequest) render(data);
+        } catch (e) { if (request === insightRequest) target.textContent = e.message; }
+    }
+    function insightTable(headers, rows) {
+        return `<div style="overflow-x:auto;"><table class="insights-table"><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+            <tbody>${rows.map(cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    }
+    function formatMicros(micros) {
+        if (micros < 1000) return `${micros} µs`;
+        if (micros < 1000000) return `${(micros / 1000).toFixed(1)} ms`;
+        return `${(micros / 1000000).toFixed(2)} s`;
+    }
+
+    function showOperations() {
+        const body = document.getElementById('insightsBody');
+        body.innerHTML = `<p class="insights-hint">From the OpenAPI document of the path chosen in the sidebar.</p>
+            <input type="search" id="operationsKeyword" placeholder="Search, e.g. create account" aria-label="Search operations">
+            <div id="operationsList" style="margin-top:12px;"></div>`;
+        const keyword = document.getElementById('operationsKeyword');
+        let timer;
+        keyword.oninput = () => { clearTimeout(timer); timer = setTimeout(() => searchOperations(keyword.value), 300); };
+        searchOperations('');
+        keyword.focus();
+    }
+    function searchOperations(keyword) {
+        const tab = document.getElementById('apiTesterPage').classList.contains('active') ? 'api' : 'flow';
+        const params = new URLSearchParams(dimensionQueryString(tab)); params.set('keyword', keyword);
+        const list = document.getElementById('operationsList');
+        loadInsight(list, `/api/operations?${params}`, operations => {
+            if (!operations.length) { list.textContent = 'No operation matches'; return; }
+            const shown = operations.slice(0, 100);
+            list.innerHTML = insightTable(['Method', 'Path', 'Summary', ''], shown.map((o, i) => [
+                `<strong>${escapeHtml(o.method)}</strong>`, `<code>${escapeHtml(o.path)}</code>`, escapeHtml(o.summary),
+                `<button class="copy-btn" data-operation="${i}">Use</button>`]))
+                + (operations.length > shown.length ? `<p class="insights-hint">First ${shown.length} of ${operations.length}. Search to narrow them down.</p>` : '');
+            list.querySelectorAll('[data-operation]').forEach(b => b.onclick = () => useOperation(shown[b.dataset.operation]));
+        });
+    }
+    function useOperation(operation) {
+        closeModal('insightsModal');
+        if (!document.getElementById('apiTesterPage').classList.contains('active')) toggleMode();
+        const query = operation.parameters.filter(p => p.in === 'query' && p.required).map(p => `${encodeURIComponent(p.name)}=`).join('&');
+        const schema = Object.values(operation.requestBody || {})[0];
+        document.getElementById('apiMethod').value = operation.method.toUpperCase();
+        document.getElementById('apiPath').value = operation.path + (query && `?${query}`);
+        document.getElementById('apiPayload').value = schema ? JSON.stringify(sampleOf(schema), null, 2) : '';
+    }
+    function sampleOf(schema, depth = 0) {
+        if (!schema || depth > 6) return null;
+        if (schema.example !== undefined) return schema.example;
+        if (schema.default !== undefined) return schema.default;
+        if (schema.enum) return schema.enum[0];
+        if (schema.allOf) return Object.assign({}, ...schema.allOf.map(s => sampleOf(s, depth + 1)));
+        const variant = (schema.oneOf || schema.anyOf || [])[0];
+        if (variant) return sampleOf(variant, depth + 1);
+        const type = Array.isArray(schema.type) ? schema.type.find(t => t !== 'null') : schema.type;
+        if (schema.properties || type === 'object') {
+            return Object.fromEntries(Object.entries(schema.properties || {}).map(([name, s]) => [name, sampleOf(s, depth + 1)]));
+        }
+        if (type === 'array') return [sampleOf(schema.items, depth + 1)];
+        return { string: '', integer: 0, number: 0, boolean: false }[type] ?? null;
+    }
+
+    function showTraces() {
+        const body = document.getElementById('insightsBody');
+        loadInsight(body, '/api/traces', traces => {
+            if (!traces.length) { body.textContent = 'No request was traced yet. Set the attribute traces to true on a path to start.'; return; }
+            body.innerHTML = insightTable(['First work', 'Spans', 'Errors', 'Duration', ''], traces.map(t => [
+                escapeHtml(t.name || 'Nothing received yet'), t.spans, t.errors, formatMicros(t.durationMicros),
+                `<button class="copy-btn" data-trace="${escapeHtml(t.traceId)}">Open</button>`]));
+            body.querySelectorAll('[data-trace]').forEach(b => b.onclick = () => showTrace(b.dataset.trace));
+        });
+    }
+    function showTrace(traceId) {
+        const body = document.getElementById('insightsBody');
+        loadInsight(body, `/api/traces/${encodeURIComponent(traceId)}`, spans => {
+            body.innerHTML = `<div class="button-group"><button class="copy-btn" id="traceBack"><i class="fas fa-arrow-left"></i> All traces</button>
+                <button class="copy-btn" id="traceRefresh">Refresh</button></div><p class="insights-hint">Trace <code>${escapeHtml(traceId)}</code></p>${renderSpans(spans)}`;
+            document.getElementById('traceBack').onclick = showTraces;
+            document.getElementById('traceRefresh').onclick = () => showTrace(traceId);
+        });
+    }
+    function renderSpans(spans) {
+        if (!spans.length) return '<p>No span received yet. Services send them a few seconds after the response.</p>';
+        const start = Math.min(...spans.map(s => s.startEpochNanos)) / 1000;
+        const total = Math.max(1, ...spans.map(s => s.startEpochNanos / 1000 + s.durationMicros - start));
+        const byId = new Map(spans.map(s => [s.spanId, s]));
+        const depthOf = span => {
+            let depth = 0;
+            for (let p = byId.get(span.parentSpanId); p && depth < 12; p = byId.get(p.parentSpanId)) depth++;
+            return depth;
+        };
+        return spans.map(span => {
+            const left = Math.min(99.5, (span.startEpochNanos / 1000 - start) / total * 100);
+            const width = Math.max(0.5, Math.min(100 - left, span.durationMicros / total * 100));
+            const attributes = Object.entries(span.attributes).map(([name, value]) => [escapeHtml(name), escapeHtml(value)]);
+            const failure = span.error ? `<span class="span-error"><i class="fas fa-exclamation-circle"></i> error</span>` : '';
+            return `<details class="span-row"><summary>
+                <span class="span-name" style="padding-left:${depthOf(span) * 14}px;">${escapeHtml(span.name)} <small>${escapeHtml(span.service)}</small> ${failure}</span>
+                <span class="span-track"><span class="span-bar${span.error ? ' failed' : ''}" style="left:${left}%;width:${width}%;"></span></span>
+                <span class="span-time">${formatMicros(span.durationMicros)}</span></summary>
+                ${span.statusMessage ? `<p>${escapeHtml(span.statusMessage)}</p>` : ''}${attributes.length ? insightTable(['Attribute', 'Value'], attributes) : '<p>No attributes</p>'}</details>`;
+        }).join('');
+    }
+
+    function showStatistics() {
+        const body = document.getElementById('insightsBody');
+        loadInsight(body, '/api/stats', stats => {
+            const sumOf = counts => Object.values(counts).reduce((sum, n) => sum + n, 0);
+            const runs = sumOf(stats.flowsByStatus) - (stats.flowsByStatus.SKIPPED || 0);
+            const succeeded = stats.flowsByStatus.SUCCEEDED || 0;
+            const tiles = [ ['Runs', runs], ['Succeeded', runs ? `${(succeeded / runs * 100).toFixed(1)}%` : '–'], ['Responses', sumOf(stats.responsesByStatus)] ];
+            const flows = Object.entries(stats.flows).sort((a, b) => b[1].failures - a[1].failures || b[1].runs - a[1].runs);
+            body.innerHTML = `<p class="insights-hint">Since ${escapeHtml(new Date(stats.since).toLocaleString())}</p>
+                <div class="insights-tiles">${tiles.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join('')}</div>
+                ${flows.length ? insightTable(['Flow', 'Runs', 'Failures', 'Average', 'Slowest'], flows.map(([name, f]) => [
+                    escapeHtml(name), f.runs, f.failures, formatMicros(f.totalMillis / f.runs * 1000), formatMicros(f.slowestMillis * 1000)])) : '<p>No flow has run yet</p>'}
+                ${sumOf(stats.responsesByStatus) ? insightTable(['Response status', 'Count'], Object.entries(stats.responsesByStatus)) : ''}
+                <div class="button-group" style="margin-top:12px;"><button class="copy-btn" id="statsReset">Reset the figures</button></div>`;
+            confirmTwice(document.getElementById('statsReset'), '/api/stats', showStatistics);
+        });
+    }
+
+    function showSessions() {
+        const body = document.getElementById('insightsBody');
+        loadInsight(body, '/api/sessions', sessions => {
+            if (!sessions.length) { body.textContent = 'No session is kept'; return; }
+            const names = values => escapeHtml(values.join(', ') || '–');
+            body.innerHTML = `<p class="insights-hint">Later flows continue in these sessions. Values are never shown.</p>
+                ${insightTable(['Path', 'User', 'Logged in', 'Token', 'Cookies', 'Values'], sessions.map(s => [
+                    escapeHtml(s.path), escapeHtml(s.username || '–'), s.authenticated ? 'yes' : 'no', s.accessToken ? 'yes' : 'no', names(s.cookies), names(s.attributes)]))}
+                <div class="button-group" style="margin-top:12px;"><button class="copy-btn" id="sessionsClear">Forget all sessions</button></div>`;
+            confirmTwice(document.getElementById('sessionsClear'), '/api/sessions', showSessions);
+        });
+    }
+    function confirmTwice(button, url, then) {
+        button.onclick = () => {
+            button.textContent = 'Click again to confirm';
+            button.onclick = async () => {
+                try { await callJsonApi(url, 'DELETE'); then(); }
+                catch (e) { button.textContent = e.message; }
+            };
+        };
+    }
 
     async function showExecutionsModal() {
         document.getElementById('executionsModal').classList.add('active');

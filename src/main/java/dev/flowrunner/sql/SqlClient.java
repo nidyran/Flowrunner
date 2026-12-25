@@ -22,16 +22,18 @@
  */
 package dev.flowrunner.sql;
 
+import com.zaxxer.hikari.HikariDataSource;
 import dev.flowrunner.execution.DimensionPath;
 import dev.flowrunner.execution.ExecutionContext;
 import dev.flowrunner.logger.FlowExecutionLogger;
+import jakarta.annotation.PreDestroy;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -47,6 +49,16 @@ public class SqlClient {
 
     private static final int TIMEOUT_SECONDS = 30;
     private static final int MAX_ROWS = 1000;
+    private static final int MAX_CONNECTIONS = 5;
+    private static final long IDLE_MILLIS = 60_000;
+    private static final long CONNECTION_MILLIS = 10_000;
+
+    private final Map<Database, HikariDataSource> pools = new ConcurrentHashMap<>();
+
+    @PreDestroy
+    void close() {
+        pools.values().forEach(HikariDataSource::close);
+    }
 
     /**
      * Runs a query and returns its first thousand rows, whose column names are case-insensitive.
@@ -72,12 +84,25 @@ public class SqlClient {
         String url = path.attribute(URL).orElseThrow(() -> new IllegalStateException(
                 "No attribute '%s' on '%s'".formatted(URL, path)));
         logStatement(statement, parameters);
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
+        Database database = new Database(
                 url, path.attribute(USERNAME).orElse(null), path.attribute(PASSWORD).orElse(null));
-        JdbcTemplate template = new JdbcTemplate(dataSource);
+        JdbcTemplate template = new JdbcTemplate(pools.computeIfAbsent(database, SqlClient::connect));
         template.setQueryTimeout(TIMEOUT_SECONDS);
         template.setMaxRows(MAX_ROWS);
         return work.apply(template);
+    }
+
+    private static HikariDataSource connect(Database database) {
+        HikariDataSource pool = new HikariDataSource();
+        pool.setJdbcUrl(database.url());
+        pool.setUsername(database.username());
+        pool.setPassword(database.password());
+        pool.setMaximumPoolSize(MAX_CONNECTIONS);
+        // Flows run now and then: no connection is kept in between
+        pool.setMinimumIdle(0);
+        pool.setIdleTimeout(IDLE_MILLIS);
+        pool.setConnectionTimeout(CONNECTION_MILLIS);
+        return pool;
     }
 
     private void logStatement(String statement, Object[] parameters) {
@@ -86,5 +111,8 @@ public class SqlClient {
             log = "%s\n-- %s".formatted(log, Arrays.toString(parameters));
         }
         FlowExecutionLogger.sql(log);
+    }
+
+    private record Database(String url, String username, String password) {
     }
 }

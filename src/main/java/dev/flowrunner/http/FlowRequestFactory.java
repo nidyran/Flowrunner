@@ -127,6 +127,8 @@ public class FlowRequestFactory {
         request.parts().forEach((name, part) -> {
             if (part instanceof MultiPartSpecification multiPart) {
                 specification.multiPart(multiPart);
+            } else if (part instanceof FilePart file) {
+                specification.multiPart(name, file.fileName(), file.content(), file.contentType());
             } else {
                 specification.multiPart(name, part);
             }

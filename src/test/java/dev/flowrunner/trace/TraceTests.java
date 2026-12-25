@@ -85,6 +85,7 @@ class TraceTests {
         Map<String, List<TraceSpan>> traces = tracesOf("true");
         assertThat(traces).hasSize(1);
         String traceId = traces.keySet().iterator().next();
+        assertThat(traceController.list()).first().isEqualTo(new TraceSummary(traceId, "", 0, 0, 0));
 
         assertThat(export(traceId)).isEqualTo(200);
         assertThat(export(UNRELATED)).isEqualTo(200);
@@ -97,6 +98,10 @@ class TraceTests {
             assertThat(span.attributes()).containsEntry("http.status", "200");
         });
         assertThat(traceController.get(UNRELATED)).isEmpty();
+        assertThat(traceController.list())
+                .contains(new TraceSummary(traceId, "orders: GET /orders", 1, 0, 3))
+                .extracting(TraceSummary::traceId)
+                .doesNotContain(UNRELATED);
     }
 
     @Test

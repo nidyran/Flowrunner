@@ -22,14 +22,17 @@
  */
 package dev.flowrunner.http;
 
+import dev.flowrunner.logger.FlowExecutionLogger;
 import io.restassured.response.Response;
 import lombok.Builder;
 import lombok.Singular;
 import org.springframework.http.HttpMethod;
 import tools.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -104,6 +107,48 @@ public record FlowRequest(
 
     public <T> T postFor(Class<T> type) {
         return factory.convert(postForJson(), type);
+    }
+
+    /**
+     * Sends the request once per page, until one is empty or shorter than the first, and returns the items of all of
+     * them. The items of a page are the array at the JSON pointer.
+     */
+    public <T> List<T> getAllPages(Paging paging, Class<T> type) {
+        List<T> items = new ArrayList<>();
+        List<T> previous = List.of();
+        int fullPage = 0;
+        for (int index = 0; index < paging.maxPages(); index++) {
+            List<T> page = toBuilder()
+                    .queryParam(paging.pageParameter(), paging.firstPage() + index)
+                    .queryParam(paging.sizeParameter(), paging.pageSize())
+                    .build()
+                    .readList(type);
+            if (page.isEmpty()) {
+                return items;
+            }
+            if (page.equals(previous)) {
+                FlowExecutionLogger.warn("The API returned the same page twice: check the parameter '%s'"
+                        .formatted(paging.pageParameter()));
+                return items;
+            }
+            items.addAll(page);
+            fullPage = Math.max(fullPage, page.size());
+            if (page.size() < fullPage) {
+                return items;
+            }
+            previous = page;
+        }
+        FlowExecutionLogger.warn("Stopped after %d pages, there may be more".formatted(paging.maxPages()));
+        return items;
+    }
+
+    private <T> List<T> readList(Class<T> type) {
+        JsonNode page = factory.read(execute(), jsonPointer);
+        if (!page.isArray()) {
+            throw new IllegalStateException("The page holds no array at '%s'"
+                    .formatted(Objects.requireNonNullElse(jsonPointer, "")));
+        }
+        return factory.convertList(page, type);
     }
 
     private Response send(HttpMethod httpMethod) {

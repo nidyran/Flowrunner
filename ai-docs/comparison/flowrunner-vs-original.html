@@ -35,8 +35,8 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 </style></head><body>
 
 <header class="band">
-<h1>Flowrunner now runs flows, and lacks the tools around them</h1>
-<p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries, and pages for traces, statistics and session state, are still missing.</strong> Other projects can use it as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
+<h1>Flowrunner now runs flows, and lacks a few tools around them</h1>
+<p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries, a combined live feed and sequence diagrams are still missing.</strong> Other projects can use it as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
 <p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, not against a real target system.</p>
 <div class="nums" id="nums"></div>
 <nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to do next</a></nav>
@@ -44,11 +44,10 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 
 <section class="band" id="here"><h2>Missing in Flowrunner</h2>
 <div class="cols">
-<div><h3>Live debugging</h3><p>Runs can be followed one at a time, but there is no combined feed, no page for session state, and no diagrams of the collected traces.</p></div>
+<div><h3>Live debugging</h3><p>Runs can be followed one at a time, but there is no combined feed. Traces are shown as timelines, not as sequence diagrams.</p></div>
 <div><h3>AI summaries</h3><p>The log can show insights, but nothing produces them.</p></div>
-<div><h3>Script helpers</h3><p>No generated files or bundled assets for scripts.</p></div>
-<div><h3>Agent tools</h3><p>23 MCP tools against 30: none for statistics or checking a script without running it.</p></div>
-<div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, and no pages for statistics or the API catalog.</p></div>
+<div><h3>Agent tools</h3><p>28 MCP tools against 30. The two sets differ, so this is not a list of two missing tools.</p></div>
+<div><h3>Smaller gaps</h3><p>Logs can only be filtered by warnings and errors, and an environment has no general on/off switch.</p></div>
 </div></section>
 
 <section class="band" id="there"><h2>Missing in the original</h2>
@@ -77,17 +76,17 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <ol>
 <li><strong>Try it on a real system.</strong> It needs a <code>FlowAuthenticator</code> for that system’s login, kept outside the public repository.</li>
 <li><strong>Publish the library</strong> to a Maven repository, so that private projects don’t have to build it first.</li>
-<li><strong>Then the optional tools:</strong> trace diagrams and AI summaries, outside the core.</li>
+<li><strong>Then the optional tools:</strong> a combined feed and AI summaries, outside the core.</li>
 </ol></section>
 
 <section class="band"><h2>Size and basis</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Original</th><th>Flowrunner</th></tr></thead><tbody>
-<tr><td>Main Java files</td><td>342</td><td>120</td></tr>
-<tr><td>Main Java lines</td><td>32,809</td><td>9,433, licence headers included</td></tr>
+<tr><td>Main Java files</td><td>342</td><td>131</td></tr>
+<tr><td>Main Java lines</td><td>32,809</td><td>10,478 licence headers included</td></tr>
 <tr><td>Test methods</td><td>785</td><td>249</td></tr>
 <tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
 <tr><td>MCP tools</td><td>30</td><td>23</td></tr>
-<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,938 in 1 page</td></tr>
+<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>3,137 in 1 page</td></tr>
 <tr><td>Java and Spring Boot</td><td>21 and 4.1.0</td><td>25 and 4.2.0</td></tr>
 </tbody></table></div>
 <p class="mute" style="margin-top:16px">Counts come from text searches of the source, so treat them as close rather than exact. “Yes” means the code is present, not that it was tested here. No hosts, accounts or credentials from the original are included.</p></section>
@@ -119,9 +118,9 @@ const data={
 ["Cancel a run","y","y","Flowrunner also interrupts a waiting flow","Done"],
 ["Execution context and session state","y","y","Cookies, token, user and custom values","Done"],
 ["Reuse a login between flows","y","y","One login per user and path. Flowrunner ships no login: it needs a FlowAuthenticator","Done"],
-["HTTP request factory and builder","y","p","Timeouts, SSL option and typed responses; no paging helper in Flowrunner","Partly"],
+["HTTP request factory and builder","y","y","Timeouts, SSL option, typed responses and paging","Done"],
 ["Pluggable request filters","y","y","Ordered beans, selected by path in Flowrunner","Done"],
-["SQL client with connection pool","y","p","Flowrunner opens a connection per statement","Partly"],
+["SQL client with connection pool","y","y","Up to 5 connections per database in Flowrunner","Done"],
 ["Fake data generation","y","y","Datafaker with a repeatable seed, in scripts","Done"],
 ["Skipped status","y","y","Separate from passed and failed","Done"],
 ["Whole-flow time limit","n","y","10 minutes by default","Done"],
@@ -133,7 +132,7 @@ const data={
 ["Safe writes from several threads","p","y","Original protects its stored list, not the live stream","Done"],
 ["Copy as cURL and replay","y","y","Flowrunner keeps the latest 200 requests","Done"],
 ["Live debug feed across all runs","y","p","Every run and its log can be followed live, one at a time","Partly"],
-["Distributed traces and sequence diagrams","y","p","OpenTelemetry spans joined to each request; no diagrams or page in Flowrunner","Partly"],
+["Distributed traces and sequence diagrams","y","p","OpenTelemetry spans joined to each request; shown as timelines in Flowrunner, without sequence diagrams","Partly"],
 ["AI summary of a run","y","n","Gemini, Ollama or OpenAI; off by default","Later"]],
 "User interface":[
 ["Flow picker, history, themes and panels","y","y","Shared design","Done"],
@@ -144,7 +143,7 @@ const data={
 ["Edit configuration values in place","n","y","As JSON, validated before it is saved","Done"],
 ["Filter logs by type","y","p","Flowrunner only filters warnings and errors","Partly"],
 ["Declarative flow editor","y","y","Check, save, restore and run a draft","Done"],
-["Reports, states, debug and MCP pages","y","p","Reports and runs","Partly"],
+["Reports, states, debug and MCP pages","y","p","Reports, runs, sessions, traces and statistics; no combined debug page or MCP page","Partly"],
 ["Resizable panels and settings window","n","y","Found only in Flowrunner's UI code","Done"]],
 "Automation and integrations":[
 ["Headless mode","y","y","Runs all non-manual flows, then writes a report","Done"],
@@ -153,9 +152,9 @@ const data={
 ["Notifications","y","y","Sent through ntfy","Done"],
 ["Run until first failure and resume","y","y","Through its API and MCP","Done"],
 ["Failing exit code or JUnit XML","n","y","Both","Done"],
-["MCP server","y","p","23 tools against 30. Off by default","Partly"],
-["API catalog","y","p","OpenAPI operations searched through the API and MCP; no page in Flowrunner","Partly"],
-["Usage statistics","y","p","Flows and responses, through the API only","Partly"],
+["MCP server","y","p","28 tools against 30. Off by default","Partly"],
+["API catalog","y","y","OpenAPI operations, searched in the UI, through the API and MCP","Done"],
+["Usage statistics","y","y","Flows and responses","Done"],
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],
 "Security, packaging and quality":[
 ["API access control","n","p","Still no login, but only this machine can connect by default and unknown host names are refused","Partly"],

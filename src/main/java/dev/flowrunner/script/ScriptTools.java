@@ -26,6 +26,7 @@ import dev.flowrunner.execution.SessionManager;
 import dev.flowrunner.handlers.FlowRunnerRegistry;
 import dev.flowrunner.http.FlowRequestFactory;
 import dev.flowrunner.sql.SqlClient;
+import dev.flowrunner.storage.AssetStore;
 import dev.flowrunner.storage.DocumentStore;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
@@ -40,6 +41,7 @@ public record ScriptTools(
         SessionManager sessionManager,
         FlowRunnerRegistry flowRegistry,
         DocumentStore documentStore,
+        AssetStore assetStore,
         SqlClient sqlClient,
         JsonMapper jsonMapper,
         ApplicationContext applicationContext) {

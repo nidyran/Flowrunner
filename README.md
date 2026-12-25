@@ -266,16 +266,23 @@ flow(type: 'create-order', name: 'Create an order', module: 'Orders', supports: 
 |---|---|
 | `step(id, name:, continueOnFailure:) { }` | Part of the flow, with its own log section |
 | `api METHOD, path, query:, headers:, form:, parts:, body:, contentType:, expect:` | Send a request; returns `status`, `headers`, `body` and `raw` |
+| `apiPages METHOD, path, items:, page:, size:, firstPage:, pageSize:, maxPages:` | Send a request once per page and return the items of all pages. `items` is the JSON pointer of the list, e.g. `'/content'`; `page` and `size` name the query parameters. It stops at a page shorter than the others, or after 20 |
 | `check condition, message` | Fail unless the condition holds |
 | `poll(attempts:, every:) { }`, `pause '2s'` | Repeat until the result is true; wait |
 | `save`, `set` | Keep values, read as `steps.<id>.<name>` and `vars.<name>` |
 | `switchTo dimension, key`, `login`, `logout`, `incognito` | Change the path or the session |
 | `runFlow type, name: value` | Run another flow in the same session |
 | `sql statement, values...`, `sqlUpdate statement, values...` | Query or change the database of the path, with `?` for each value. The PostgreSQL driver is included |
-| `attach name, bytes`, `info`, `success`, `warn`, `json` | Write to the log |
+| `file(kind, ...)` | Make a file to upload with `parts: [document: file('png', width: 800)]`: `png` or `jpeg` (`width:`, `height:`), `txt` or `pdf` (`text:`, `size:` in bytes). The parameter `seed` makes the same image again |
+| `asset(name)` | A file to upload, from the `assets` folder of the storage directory |
+| `attach file`, `attach name, bytes`, `info`, `success`, `warn`, `json` | Write to the log |
 | `params`, `path`, `attribute(name)`, `bean(Class)`, `uuid()` | Parameters, current path and its attributes, Spring beans |
 
 With `flowrunner.scripts.editable: true`, scripts can also be written and run from the UI. **A script can do anything the application can**, so only enable it where everyone who can reach the application may control its machine account.
+
+### Insights
+
+The search button of the UI opens four pages: the operations of the OpenAPI document of a path, ready to be sent; the traces of the latest requests; statistics; and the sessions kept for later flows, which can be forgotten there. `GET /api/traces` and `GET /api/sessions` return the same data, without any token or cookie value.
 
 ### Changing the configuration at runtime
 
@@ -283,7 +290,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `list-executions`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the requests and responses, without the secrets described below. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `list-executions`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `validate-script`, `run-script`, `save-script`, `delete-script`, `get-statistics`, `list-sessions` and `clear-sessions`. Logs show agents the requests and responses, without the secrets described below. The tools that validate, run, save or delete a script also need `flowrunner.scripts.editable`.
 
 ### Using it as a library
 
@@ -320,7 +327,7 @@ The engine reads these `metadata` entries. Each is inherited from the levels abo
 | `tags` | Comma-separated list; a flow only runs where all its `tags()` are present. Tags of all levels add up |
 | `brave` | Whether preconditions that need it may change the target system |
 | `suite` | Whether suites run on the path |
-| `jdbc-url`, `jdbc-username`, `jdbc-password` | Database used by `SqlClient` and the script verbs `sql` and `sqlUpdate`. Keep the password out of the URL, which isn't hidden |
+| `jdbc-url`, `jdbc-username`, `jdbc-password` | Database, reached through a pool of up to 5 connections, used by `SqlClient` and the script verbs `sql` and `sqlUpdate`. Keep the password out of the URL, which isn't hidden |
 
 Logs, reports, cURL commands and traces show `***` instead of secrets: values whose name contains one of the words of `flowrunner.api.masked-keys`, cookies, bearer tokens and the passwords of the configuration, wherever they come back. Requests are still sent, and replayed, with the real values. Three things to know: a secret under an unrelated name isn't recognized, so add its word to the list; attached documents are kept as they are; and reports written by earlier versions still hold their secrets, so delete those you don't need.
 

@@ -69,4 +69,14 @@ public class TraceStore {
                 .sorted(Comparator.comparingLong(TraceSpan::startEpochNanos))
                 .toList();
     }
+
+    /**
+     * The latest traces first.
+     */
+    public synchronized List<TraceSummary> findAll() {
+        return traces.entrySet().stream()
+                .map(trace -> TraceSummary.of(trace.getKey(), trace.getValue()))
+                .toList()
+                .reversed();
+    }
 }
