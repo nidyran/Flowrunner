@@ -1,0 +1,9 @@
+flowrunner:
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        required: true
+        children:
+          - name: Application
+      - name: Region

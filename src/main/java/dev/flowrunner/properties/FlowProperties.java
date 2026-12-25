@@ -23,9 +23,11 @@
 package dev.flowrunner.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.List;
 
 @ConfigurationProperties(prefix = "flowrunner.flow")
-public record FlowProperties(List<FlowDimension> dimensions, List<FlowDimensionInstance> configuration) {
+public record FlowProperties(
+        @DefaultValue List<FlowDimension> dimensions, @DefaultValue List<FlowDimensionInstance> configuration) {
 }

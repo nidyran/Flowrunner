@@ -126,7 +126,20 @@ flowrunner:
 
 ### Configuration validation
 
-At startup, the configuration is validated against the dimension tree: every branch must contain at least one instance of each dimension marked `required`. If any branch is missing a required dimension, startup fails with a `FlowConfigurationValidationException` listing every offending path, qualified by instance key — e.g. a `prod` environment without any `application` instances is reported as `Missing required dimension 'environment[prod].application'`. An absent optional dimension doesn't exempt its subtree: required dimensions nested below it are still reported.
+At startup, the dimension tree and the configuration are validated. All errors are collected, then startup fails with a `FlowConfigurationValidationException` listing every one of them:
+
+| Rule | Example error |
+|---|---|
+| Every branch contains at least one instance of each `required` dimension | `Missing required dimension 'environment[prod].application'` |
+| Every instance names its dimension | `Missing dimension of instance 'environment[dev].?[customer]'` |
+| An instance's dimension is declared at that level of the dimension tree | `Unknown dimension of instance 'environment[dev].aplication[customer]'` |
+| Every instance has a key | `Missing instance key 'environment[?]'` |
+| Instance keys don't contain dots, which separate the levels in [dimension patterns](#supported-dimension-patterns) | `Dot in instance key 'environment[v1.2]'` |
+| Instance keys are unique per dimension within a branch | `Duplicate instance key 'environment[dev].application[customer]'` |
+| Every dimension in the tree has a key | `Missing dimension key in schema 'environment.?'` |
+| Dimension keys are unique under the same parent | `Duplicate dimension key in schema 'environment.application'` |
+
+Paths are qualified by instance key, with `?` in place of a missing key. An absent optional dimension doesn't exempt its subtree: required dimensions nested below it are still reported.
 
 Startup validation can be turned off with `flowrunner.flow.validate-on-startup: false`; `FlowConfigurationValidator.validate()` can then be invoked on demand.
 
@@ -153,7 +166,7 @@ The `dev` branch is fine; only the `prod` branch is reported.
 
 Two extension points let you hook into this validation lifecycle by registering beans that implement:
 
-- `PreLoadConfigurationVisitor` — runs before validation. Use it to fill gaps in the configuration (e.g. resolve missing values from another source) so that validation doesn't fail on dimensions you can supply another way.
+- `PreLoadConfigurationVisitor` — runs before validation. Use it to fill gaps in the configuration, or supply all of it when none is declared (e.g. resolve missing values from another source) so that validation doesn't fail on dimensions you can supply another way.
 - `PostLoadConfigurationVisitor` — runs after validation succeeds. Use it to customize or extend the configuration further once it's known to be valid.
 
 Both receive the list of root `FlowDimensionInstance` objects; instances are mutable, so visitors can adjust the tree in place. Any number of beans of each type can be registered; they run in bean order.
@@ -176,15 +189,15 @@ By default a pattern also matches any deeper path below its last segment; end th
 
 | Property | Type | Default | Description |
 |---|---|---|---|
-| `flowrunner.flow.dimensions` | list of `FlowDimension` | — | The dimension tree describing the axes flows can be run against. |
-| `flowrunner.flow.dimensions[].key` | string | — | Identifier used to reference the dimension. |
+| `flowrunner.flow.dimensions` | list of `FlowDimension` | empty | The dimension tree describing the axes flows can be run against. |
+| `flowrunner.flow.dimensions[].key` | string | — | Identifier used to reference the dimension. Required, and unique under the same parent. |
 | `flowrunner.flow.dimensions[].name` | string | — | Human-readable label. |
 | `flowrunner.flow.dimensions[].defaultValue` | string | — | Value used when none is supplied at run time. |
 | `flowrunner.flow.dimensions[].required` | boolean | `false` | Whether an instance of this dimension must be configured in every branch. |
-| `flowrunner.flow.dimensions[].children` | list of `FlowDimension` | — | Nested sub-dimensions. |
-| `flowrunner.flow.configuration` | list of `FlowDimensionInstance` | — | The configured dimension instances, validated against the dimension tree at startup. |
-| `flowrunner.flow.configuration[].dimension` | string | — | Key of the dimension this instance belongs to. |
-| `flowrunner.flow.configuration[].key` | string | — | Key of the instance itself (e.g. `dev`, `customer`). |
+| `flowrunner.flow.dimensions[].children` | list of `FlowDimension` | empty | Nested sub-dimensions. |
+| `flowrunner.flow.configuration` | list of `FlowDimensionInstance` | empty | The configured dimension instances, validated against the dimension tree at startup. |
+| `flowrunner.flow.configuration[].dimension` | string | — | Key of the dimension this instance belongs to. Required, and declared at the same level of the dimension tree. |
+| `flowrunner.flow.configuration[].key` | string | — | Key of the instance itself (e.g. `dev`, `customer`). Required, without dots, and unique per dimension within a branch. |
 | `flowrunner.flow.configuration[].name` | string | — | Human-readable label. |
 | `flowrunner.flow.configuration[].metadata` | map | empty | Arbitrary attributes of the instance (e.g. `host`, `port`). |
 | `flowrunner.flow.configuration[].children` | list of `FlowDimensionInstance` | empty | Instances of child dimensions under this instance. |

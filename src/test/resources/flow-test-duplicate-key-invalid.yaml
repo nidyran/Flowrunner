@@ -1,0 +1,22 @@
+flowrunner:
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        required: true
+        children:
+          - key: application
+            name: Application
+    configuration:
+      - dimension: environment
+        key: dev
+        children:
+          - dimension: application
+            key: customer
+          - dimension: application
+            key: customer
+      - dimension: environment
+        key: prod
+        children:
+          - dimension: application
+            key: customer
