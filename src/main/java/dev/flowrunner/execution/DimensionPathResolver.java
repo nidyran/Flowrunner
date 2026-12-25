@@ -66,7 +66,7 @@ public class DimensionPathResolver {
     }
 
     /**
-     * Every path of the configuration tree, parents before their children.
+     * Every enabled path of the configuration tree, parents before their children.
      */
     public List<DimensionPath> allPaths() {
         List<DimensionPath> paths = new ArrayList<>();
@@ -76,7 +76,8 @@ public class DimensionPathResolver {
 
     private void collect(
             List<FlowDimensionInstance> instances, List<FlowDimensionInstance> parents, List<DimensionPath> paths) {
-        for (FlowDimensionInstance instance : instances) {
+        List<FlowDimensionInstance> enabled = instances.stream().filter(DimensionPath::isSwitchedOn).toList();
+        for (FlowDimensionInstance instance : enabled) {
             List<FlowDimensionInstance> path = new ArrayList<>(parents);
             path.add(instance);
             paths.add(new DimensionPath(path));

@@ -33,13 +33,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestConstructor.AutowireMode;
+import reactor.core.Disposable;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Covers {@link ExecutionController}: executions are listed with their status, their log is read, and unknown ones are
+ * Covers {@link ExecutionController}: executions are listed with their status, their log is read, one feed
+ * follows them all, and unknown ones are
  * reported.
  */
 @SpringBootTest(properties = "spring.config.location=classpath:/flow-test-execution.yaml")
@@ -66,6 +70,30 @@ class ExecutionControllerTests {
         assertThat(controller.log(execution.getId()))
                 .extracting(FlowExecutionLogger.LogEntry::getData)
                 .contains("Execution completed successfully.");
+    }
+
+    @Test
+    void feedFollowsTheExecutionsThatStart() throws InterruptedException {
+        List<FeedEntry> received = new CopyOnWriteArrayList<>();
+        Disposable feed = controller.feed().subscribe(received::add);
+        FlowExecution first =
+                flowExecutorService.runFlow("authentication", Map.of("application", "customer"), null);
+        FlowExecution second =
+                flowExecutorService.runFlow("authentication", Map.of("application", "backoffice"), null);
+        assertThat(first.await(Duration.ofSeconds(20))).isTrue();
+        assertThat(second.await(Duration.ofSeconds(20))).isTrue();
+
+        for (FlowExecution execution : List.of(first, second)) {
+            assertThat(received)
+                    .filteredOn(entry -> entry.executionId().equals(execution.getId()))
+                    .hasSameSizeAs(controller.log(execution.getId()).stream()
+                            .filter(entry -> entry.getKind() != FlowExecutionLogger.LogEntryType.END_SECTION)
+                            .toList())
+                    .allSatisfy(entry -> assertThat(entry.path()).isEqualTo(execution.getPath().path()))
+                    .extracting(FeedEntry::text)
+                    .contains("Execution completed successfully.");
+        }
+        feed.dispose();
     }
 
     @Test

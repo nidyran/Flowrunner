@@ -89,6 +89,13 @@
         .insights-tiles div { flex: 1 1 140px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; }
         .insights-tiles span { display: block; color: var(--text-muted); font-size: 12px; }
         .insights-tiles strong { font-size: 22px; }
+        .feed-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 72px minmax(0, 2fr); gap: 12px; width: 100%; padding: 6px 8px; border: 0; border-left: 3px solid transparent; border-bottom: 1px solid var(--border-color); border-radius: 0; background: none; color: var(--text-primary); font-size: 12px; font-weight: 400; text-align: left; cursor: pointer; }
+        .feed-row:hover { background: var(--secondary-color); }
+        .feed-row span { overflow: hidden; text-overflow: ellipsis; }
+        .feed-row small { display: block; color: var(--text-muted); }
+        .feed-row.error { border-left-color: var(--error-color); }
+        .feed-row.warning { border-left-color: var(--warning-color); }
+        .feed-row.success { border-left-color: var(--success-color); }
         .span-row summary { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 72px; gap: 12px; align-items: center; padding: 6px 0; cursor: pointer; border-bottom: 1px solid var(--border-color); }
         .span-name { overflow-wrap: anywhere; }
         .span-name small { color: var(--text-muted); }
@@ -424,7 +431,11 @@
         .markdown-body blockquote { border-left: 3px solid #22d3ee; margin: 8px 0; padding-left: 10px; color: #cbd5e1; }
         .markdown-body a { color: #22d3ee; text-decoration: underline; }
         .markdown-body a:hover { color: #67e8f9; }
-        .problems-only .log-card:not(.warning):not(.error) { display: none; }
+        [data-show="problems"] :is(.log-card:not(.warning):not(.error), .step-card, .section-step-card),
+        [data-show="requests"] .log-card,
+        [data-show="sql"] :is(.log-card:not(.sql), .step-card, .section-step-card),
+        [data-show="messages"] :is(.log-card.sql, .log-card.json, .step-card, .section-step-card) { display: none; }
+        .log-filter { width: auto; height: auto; padding: 6px 8px; font-size: 12px; }
         .copy-btn[aria-pressed="true"] { outline: 2px solid var(--primary-color); }
         .reports-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
         .reports-table th, .reports-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border-color); }
@@ -560,7 +571,7 @@
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
-                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: live feed, API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -621,7 +632,7 @@
                         <button id="flowExpandCollapseBtn" class="copy-btn" onclick="flowRenderer.toggleExpandCollapseAll()" title="Expand/Collapse all" style="display:none;"><i class="fas fa-compress"></i></button>
                         <button id="flowSideBySideBtn" class="copy-btn" onclick="toggleSideBySideBtn()" title="Toggle side-by-side view" style="display:none;"><i class="fas fa-columns"></i></button>
                         <button id="flowStopBtn" class="copy-btn" onclick="flowExecutor.stop()" style="display:none;"><i class="fas fa-stop"></i> Stop</button>
-                        <button class="copy-btn" aria-pressed="false" onclick="toggleProblemsOnly('flow', this)" title="Show only warnings and errors"><i class="fas fa-filter"></i> Problems</button>
+                        <select class="log-filter" aria-label="Entries to show" onchange="showEntries('flow', this.value)"><option value="">All entries</option><option value="problems">Warnings and errors</option><option value="requests">Requests</option><option value="sql">SQL</option><option value="messages">Messages</option></select>
                         <button class="copy-btn" onclick="postToRentry('flow')"><i class="fas fa-share-alt"></i> Rentry</button>
                         <button class="copy-btn" onclick="copyRendererOutput('flow')"><i class="fas fa-copy"></i> Copy</button>
                     </div>
@@ -655,7 +666,7 @@
                         <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showExecutionsModal()" title="Runs"><i class="fas fa-list"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
-                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showInsightsModal()" title="Insights: live feed, API operations, traces, statistics, sessions"><i class="fas fa-search"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
                 </div>
@@ -720,7 +731,7 @@
                         <button id="apiExpandCollapseBtn" class="copy-btn" onclick="apiRenderer.toggleExpandCollapseAll()" style="display:none;"><i class="fas fa-compress"></i></button>
                         <button id="apiSideBySideBtn" class="copy-btn" onclick="toggleSideBySideBtn()" title="Toggle side-by-side view" style="display:none;"><i class="fas fa-columns"></i></button>
                         <button id="apiStopBtn" class="copy-btn" onclick="apiExecutor.stop()" style="display:none;"><i class="fas fa-stop"></i> Stop</button>
-                        <button class="copy-btn" aria-pressed="false" onclick="toggleProblemsOnly('api', this)" title="Show only warnings and errors"><i class="fas fa-filter"></i> Problems</button>
+                        <select class="log-filter" aria-label="Entries to show" onchange="showEntries('api', this.value)"><option value="">All entries</option><option value="problems">Warnings and errors</option><option value="requests">Requests</option><option value="sql">SQL</option><option value="messages">Messages</option></select>
                         <button class="copy-btn" onclick="postToRentry('api')"><i class="fas fa-share-alt"></i> Rentry</button>
                         <button class="copy-btn" onclick="copyRendererOutput('api')"><i class="fas fa-copy"></i> Copy</button>
                     </div>
@@ -885,6 +896,7 @@
         <div class="modal-header"><div class="modal-title"><i class="fas fa-search"></i> Insights</div><button class="modal-close" onclick="closeModal('insightsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
         <div class="modal-content">
             <div class="insights-tabs" id="insightsTabs">
+                <button class="copy-btn" data-insight="feed">Live feed</button>
                 <button class="copy-btn" data-insight="operations">API operations</button>
                 <button class="copy-btn" data-insight="traces">Traces</button>
                 <button class="copy-btn" data-insight="statistics">Statistics</button>
@@ -941,6 +953,7 @@
                     <div class="response-actions">
                         <div id="replayDuration" class="execution-duration" style="display:none;"><i class="fas fa-clock"></i> <span id="replayDurationCounter">00:00.00</span></div>
                         <button id="replayExpandCollapseBtn" class="copy-btn" onclick="replayRenderer.toggleExpandCollapseAll()" style="display:none;"><i class="fas fa-compress"></i></button>
+                        <select class="log-filter" aria-label="Entries to show" onchange="showEntries('replay', this.value)"><option value="">All entries</option><option value="problems">Warnings and errors</option><option value="requests">Requests</option><option value="sql">SQL</option><option value="messages">Messages</option></select>
                         <button class="copy-btn" onclick="copyToClipboard(replayRenderer.getPlainText(),'Replay result copied!')"><i class="fas fa-copy"></i> Copy</button>
                     </div>
                 </div>
@@ -2123,6 +2136,7 @@
         nodes.forEach(node => {
             const o = document.createElement('option');
             o.value = node.key; o.textContent = node.name || humanizeSelectOption(node.key);
+            if (String(node.metadata?.enabled ?? true) !== 'true') { o.disabled = true; o.textContent += ' (disabled)'; }
             sel.appendChild(o);
         });
         sel.disabled = nodes.length === 0;
@@ -2371,7 +2385,7 @@
 
     // ── Insights: API operations, traces, statistics and sessions ──
     let insightRequest = 0; // the answer to a former tab or search is dropped
-    const INSIGHTS = { operations: showOperations, traces: showTraces, statistics: showStatistics, sessions: showSessions };
+    const INSIGHTS = { feed: showFeed, operations: showOperations, traces: showTraces, statistics: showStatistics, sessions: showSessions };
     document.querySelectorAll('[data-insight]').forEach(b => b.onclick = () => openInsight(b.dataset.insight));
 
     function showInsightsModal() {
@@ -2380,6 +2394,7 @@
     }
     function openInsight(name) {
         document.querySelectorAll('[data-insight]').forEach(b => b.setAttribute('aria-pressed', b.dataset.insight === name));
+        feedSource = null;
         INSIGHTS[name]();
     }
     async function loadInsight(target, url, render) {
@@ -2398,6 +2413,32 @@
         if (micros < 1000) return `${micros} µs`;
         if (micros < 1000000) return `${(micros / 1000).toFixed(1)} ms`;
         return `${(micros / 1000000).toFixed(2)} s`;
+    }
+
+    let feedSource;
+    function showFeed() {
+        const body = document.getElementById('insightsBody');
+        ++insightRequest;
+        body.innerHTML = `<p class="insights-hint" id="feedStatus" role="status">Connecting…</p><div id="feedList"></div>`;
+        const list = document.getElementById('feedList'), status = document.getElementById('feedStatus');
+        const source = feedSource = new EventSource(`${EXECUTIONS_URL}/feed`);
+        // The feed starts over with the runs in progress each time it connects
+        source.onopen = () => { list.replaceChildren(); status.textContent = 'Everything that runs, whoever started it. The latest entry comes first; select one to open its log.'; };
+        source.onerror = () => { status.textContent = 'Disconnected, trying again…'; };
+        source.onmessage = message => {
+            const entry = JSON.parse(message.data);
+            const row = document.createElement('button');
+            row.className = `feed-row ${entry.kind.toLowerCase()}`;
+            row.innerHTML = `<span>${new Date(entry.timestamp).toLocaleTimeString()}</span><span>${escapeHtml(entry.type)}<small>${escapeHtml(entry.path)}</small></span>
+                <span>${escapeHtml(entry.kind.toLowerCase())}</span><span>${escapeHtml(entry.text.split('\n')[0])}</span>`;
+            row.onclick = () => { closeModal('insightsModal'); followExecution(entry.executionId); };
+            list.prepend(row);
+            if (list.childElementCount > 500) list.lastElementChild.remove();
+        };
+        const watch = setInterval(() => {
+            if (source === feedSource && isModalOpen('insightsModal')) return;
+            clearInterval(watch); source.close();
+        }, 1000);
     }
 
     function showOperations() {
@@ -2751,9 +2792,8 @@
         } catch (e) { showToast('Schedule not saved: ' + e.message, 'error'); }
     }
 
-    function toggleProblemsOnly(tab, btn) {
-        const on = document.getElementById(`${tab}ResponseContainer`).classList.toggle('problems-only');
-        btn.setAttribute('aria-pressed', String(on));
+    function showEntries(tab, kinds) {
+        document.getElementById(`${tab}ResponseContainer`).dataset.show = kinds;
     }
 
     function showShortcutsModal()    { document.getElementById('shortcutsModal').classList.add('active'); }

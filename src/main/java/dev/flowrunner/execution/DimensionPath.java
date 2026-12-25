@@ -47,6 +47,7 @@ public record DimensionPath(List<FlowDimensionInstance> instances) {
     public static final String VERSION = "version";
     public static final String TAGS = "tags";
     public static final String BRAVE = "brave";
+    public static final String ENABLED = "enabled";
 
     public DimensionPath {
         instances = List.copyOf(instances);
@@ -108,6 +109,24 @@ public record DimensionPath(List<FlowDimensionInstance> instances) {
      */
     public boolean isBrave() {
         return attribute(BRAVE).map(Boolean::parseBoolean).orElse(Boolean.FALSE);
+    }
+
+    /**
+     * A level switched off can't be switched on again by a deeper one.
+     */
+    public boolean isEnabled() {
+        return instances.stream().allMatch(DimensionPath::isSwitchedOn);
+    }
+
+    static boolean isSwitchedOn(FlowDimensionInstance instance) {
+        Object enabled = instance.getMetadata().getOrDefault(ENABLED, Boolean.TRUE);
+        return Boolean.parseBoolean(String.valueOf(enabled));
+    }
+
+    public void requireEnabled() {
+        if (!isEnabled()) {
+            throw new InvalidDimensionPathException(List.of("'%s' is disabled".formatted(path())));
+        }
     }
 
     public Optional<Credentials> credentials() {

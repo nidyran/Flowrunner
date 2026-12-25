@@ -282,7 +282,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### Insights
 
-The search button of the UI opens four pages: the operations of the OpenAPI document of a path, ready to be sent; the traces of the latest requests; statistics; and the sessions kept for later flows, which can be forgotten there. `GET /api/traces` and `GET /api/sessions` return the same data, without any token or cookie value.
+The search button of the UI opens five pages: a live feed of everything that runs, whoever started it; the operations of the OpenAPI document of a path, ready to be sent; the traces of the latest requests; statistics; and the sessions kept for later flows, which can be forgotten there. `GET /api/executions/feed` (server-sent events), `GET /api/traces` and `GET /api/sessions` return the same data. Sessions never show a token or cookie value.
 
 ### Changing the configuration at runtime
 
@@ -327,6 +327,7 @@ The engine reads these `metadata` entries. Each is inherited from the levels abo
 | `tags` | Comma-separated list; a flow only runs where all its `tags()` are present. Tags of all levels add up |
 | `brave` | Whether preconditions that need it may change the target system |
 | `suite` | Whether suites run on the path |
+| `enabled` | When `false`, nothing runs on the path or below it. A deeper level can't enable it again |
 | `jdbc-url`, `jdbc-username`, `jdbc-password` | Database, reached through a pool of up to 5 connections, used by `SqlClient` and the script verbs `sql` and `sqlUpdate`. Keep the password out of the URL, which isn't hidden |
 
 Logs, reports, cURL commands and traces show `***` instead of secrets: values whose name contains one of the words of `flowrunner.api.masked-keys`, cookies, bearer tokens and the passwords of the configuration, wherever they come back. Requests are still sent, and replayed, with the real values. Three things to know: a secret under an unrelated name isn't recognized, so add its word to the list; attached documents are kept as they are; and reports written by earlier versions still hold their secrets, so delete those you don't need.

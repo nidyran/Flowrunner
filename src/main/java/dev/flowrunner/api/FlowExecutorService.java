@@ -32,9 +32,11 @@ import dev.flowrunner.execution.FlowExecutor;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import dev.flowrunner.http.RequestRunner;
 import dev.flowrunner.logger.FlowExecutionLogger;
+import dev.flowrunner.logger.FlowExecutionLogger.LogEntryType;
 import dev.flowrunner.properties.FlowDimension;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import tools.jackson.databind.JsonNode;
 
 import java.util.HashMap;
@@ -79,6 +81,17 @@ public class FlowExecutorService {
 
     public List<ExecutionStatus> listExecutions() {
         return executionRegistry.findAll().stream().map(ExecutionStatus::of).toList();
+    }
+
+    /**
+     * What all executions log from now on, and what those in progress already did. Closing it stops none of them.
+     */
+    public Flux<FeedEntry> followAll() {
+        return executionRegistry.follow().flatMap(
+                execution -> execution.getLogger().getSink().asFlux()
+                        .filter(entry -> entry.getKind() != LogEntryType.END_SECTION)
+                        .map(entry -> FeedEntry.of(execution, entry)),
+                Integer.MAX_VALUE);
     }
 
     public List<FlowExecutionLogger.LogEntry> findLog(String executionId) {

@@ -23,6 +23,8 @@
 package dev.flowrunner.execution;
 
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
 
 import java.util.Comparator;
 import java.util.List;
@@ -39,9 +41,12 @@ public class FlowExecutionRegistry {
     static final int MAX_FINISHED = 100;
 
     private final Map<String, FlowExecution> executions = new ConcurrentHashMap<>();
+    // Never blocks a flow: a listener that is too slow misses the start of an execution
+    private final Sinks.Many<FlowExecution> started = Sinks.many().multicast().directBestEffort();
 
     void add(FlowExecution execution) {
         executions.put(execution.getId(), execution);
+        announce(execution);
         executions.values().stream()
                 .filter(candidate -> candidate.getStatus() != FlowStatus.RUNNING)
                 .sorted(Comparator.comparing(FlowExecution::getCompletedAt).reversed())
@@ -61,5 +66,19 @@ public class FlowExecutionRegistry {
         return executions.values().stream()
                 .sorted(Comparator.comparing(FlowExecution::getStartedAt).reversed())
                 .toList();
+    }
+
+    /**
+     * The executions in progress, then every new one as it starts.
+     */
+    public Flux<FlowExecution> follow() {
+        Flux<FlowExecution> running = Flux.defer(() -> Flux.fromStream(
+                findAll().reversed().stream().filter(execution -> execution.getStatus() == FlowStatus.RUNNING)));
+        // Listening comes first, and removing doubles last, so that none is missed in between
+        return Flux.merge(started.asFlux().onBackpressureBuffer(), running).distinct(FlowExecution::getId);
+    }
+
+    private synchronized void announce(FlowExecution execution) {
+        started.tryEmitNext(execution);
     }
 }

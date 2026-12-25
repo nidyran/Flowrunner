@@ -88,6 +88,7 @@ public class FlowExecutor {
      * Runs a task on its own thread, with a logger, a final summary and clean thread state.
      */
     public FlowExecution launch(String type, DimensionPath path, Consumer<FlowExecution> task) {
+        path.requireEnabled();
         FlowExecution execution = new FlowExecution(type, path);
         execution.getLogger().setMasker(secretMasker);
         execution.start(() -> {

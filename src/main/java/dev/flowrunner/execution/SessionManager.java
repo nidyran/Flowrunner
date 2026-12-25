@@ -107,6 +107,7 @@ public class SessionManager {
     }
 
     public void switchTo(DimensionPath path) {
+        path.requireEnabled();
         FlowExecutionLogger.info("Switching to '%s'".formatted(path));
         enter(path);
     }
