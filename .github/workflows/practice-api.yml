@@ -25,7 +25,9 @@ jobs:
           cache: maven
 
       - name: Package
-        run: ./mvnw -B -q package -DskipTests
+        shell: bash
+        # Without OpenRewrite, whose edits only matter to CI
+        run: ./mvnw -B -q package -DskipTests -Drewrite.skip=true 2>&1 | tee run.log
 
       - name: Run the flows
         shell: bash
@@ -40,6 +42,7 @@ jobs:
         shell: bash
         run: |
           escape() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
+          mkdir -p target/practice
           junit=$(find target/practice -name '*.xml' | head -n 1)
           if [[ -n "$junit" ]]; then
             echo "::notice title=Flows::$(grep -oE '<(testsuites?|testcase|failure|skipped)[ >][^>]*' "$junit" | cut -c1-300 | escape)"
@@ -49,7 +52,7 @@ jobs:
 
       - name: Keep the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: practice-api-report
           path: target/practice/reports
