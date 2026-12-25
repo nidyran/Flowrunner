@@ -37,7 +37,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.web.server.AbstractConfigurableWebServerFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.TestConstructor.AutowireMode;
 
@@ -77,11 +77,14 @@ class LibraryTests {
         assertThat(webServerFactory.getAddress().isLoopbackAddress()).isTrue();
     }
 
+    /**
+     * Imports its flow because classes nested in a test are left out of component scans.
+     */
     @SpringBootApplication
+    @Import(PrivateFlow.class)
     static class ConsumerApplication {
     }
 
-    @Component
     static class PrivateFlow implements FlowRunnerHandler {
 
         @Override
