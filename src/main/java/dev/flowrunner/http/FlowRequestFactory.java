@@ -36,14 +36,15 @@ import io.restassured.response.Response;
 import io.restassured.specification.MultiPartSpecification;
 import io.restassured.specification.RequestSpecification;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -59,6 +60,7 @@ public class FlowRequestFactory {
     private final ObjectProvider<RequestCustomizer> customizers;
     private final RequestReplayStore replayStore;
     private final JsonMapper jsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public FlowRequest.FlowRequestBuilder request() {
         return FlowRequest.builder().factory(this).method("GET").path("");
@@ -68,15 +70,14 @@ public class FlowRequestFactory {
         ExecutionState state = ExecutionContext.current().getState();
         RequestSpecification specification = specification(request, state);
         Response response = specification.request(request.method(), request.path());
+        eventPublisher.publishEvent(new ResponseReceivedEvent(
+                state.getPath(), request.method(), response.statusCode(), response.time()));
         verifyStatus(request, response);
         return response;
     }
 
-    JsonNode read(Response response, String jsonPath) {
-        if (StringUtils.isBlank(jsonPath)) {
-            return jsonMapper.readTree(response.asString());
-        }
-        return jsonMapper.valueToTree(response.jsonPath().get(jsonPath));
+    JsonNode read(Response response, String jsonPointer) {
+        return jsonMapper.readTree(response.asString()).at(Objects.requireNonNullElse(jsonPointer, ""));
     }
 
     <T> T convert(JsonNode node, Class<T> type) {
@@ -147,8 +148,8 @@ public class FlowRequestFactory {
 
     private RestAssuredConfig config() {
         RestAssuredConfig config = RestAssuredConfig.config().httpClient(HttpClientConfig.httpClientConfig()
-                .setParam("http.connection.timeout", Math.toIntExact(httpProperties.connectTimeout().toMillis()))
-                .setParam("http.socket.timeout", Math.toIntExact(httpProperties.readTimeout().toMillis())));
+                .connectTimeout(httpProperties.connectTimeout())
+                .readTimeout(httpProperties.readTimeout()));
         if (httpProperties.relaxedHttps()) {
             return config.sslConfig(SSLConfig.sslConfig().relaxedHTTPSValidation());
         }

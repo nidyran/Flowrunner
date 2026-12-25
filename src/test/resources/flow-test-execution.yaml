@@ -38,4 +38,5 @@ flowrunner:
             key: backoffice
             metadata:
               brave: true
+              suite: true
               version: 9

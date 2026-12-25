@@ -29,8 +29,10 @@ import dev.flowrunner.properties.ExecutionProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -50,6 +52,7 @@ public class FlowExecutor {
     private final SessionManager sessionManager;
     private final PreconditionEvaluator preconditionEvaluator;
     private final ExecutionProperties executionProperties;
+    private final ApplicationEventPublisher eventPublisher;
 
     public FlowExecution start(String type, DimensionPath path, Map<String, String> parameters) {
         return start(flowRegistry.get(type), path, parameters);
@@ -103,6 +106,7 @@ public class FlowExecutor {
      */
     public FlowStatus runFlow(FlowRunnerHandler handler, DimensionPath path, Map<String, String> parameters) {
         FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
+        long start = System.nanoTime();
         boolean failedBefore = logger.isFailed();
         boolean skippedBefore = logger.isSkipped();
         logger.setFailed(false);
@@ -120,6 +124,8 @@ public class FlowExecutor {
         FlowStatus status = statusOf(logger);
         logger.setFailed(failedBefore || logger.isFailed());
         logger.setSkipped(skippedBefore || logger.isSkipped());
+        eventPublisher.publishEvent(new FlowCompletedEvent(
+                handler.type(), handler.friendlyName(), path, status, Duration.ofNanos(System.nanoTime() - start)));
         return status;
     }
 

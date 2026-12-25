@@ -87,4 +87,21 @@ public class FlowExecution {
     public boolean await(Duration timeout) throws InterruptedException {
         return thread.join(timeout);
     }
+
+    /**
+     * Waits for the end of the execution, even when the calling thread is interrupted meanwhile.
+     */
+    public void awaitUninterruptibly() {
+        boolean interrupted = false;
+        while (thread.isAlive()) {
+            try {
+                thread.join();
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
 }

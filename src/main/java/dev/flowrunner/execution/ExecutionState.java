@@ -52,7 +52,7 @@ public class ExecutionState {
 
     public ExecutionState duplicate() {
         ExecutionState copy = withCredentials(credentials);
-        cookieFilter.getCookieStore().getCookies().forEach(copy.cookieFilter.getCookieStore()::addCookie);
+        cookieFilter.getCookies().asList().forEach(copy.cookieFilter::addCookie);
         copy.attributes.putAll(attributes);
         copy.accessToken = accessToken;
         copy.authenticated = authenticated;

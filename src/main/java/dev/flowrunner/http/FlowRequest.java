@@ -39,6 +39,7 @@ import java.util.Set;
  * factory.request().path("/users").queryParam("size", 20).build().getAsList(User.class);
  * </pre>
  *
+ * {@code jsonPointer} selects the part of a JSON response to read, e.g. {@code /data/items}.
  * Any status below 400 is accepted, unless {@code expectedStatuses} are given. Otherwise the call fails.
  */
 @Builder(toBuilder = true)
@@ -53,7 +54,7 @@ public record FlowRequest(
         Object payload,
         String contentType,
         @Singular("expectedStatus") Set<Integer> expectedStatuses,
-        String jsonPath) {
+        String jsonPointer) {
 
     public Response execute() {
         return factory.send(this);
@@ -80,7 +81,7 @@ public record FlowRequest(
     }
 
     public JsonNode getAsJson() {
-        return factory.read(get(), jsonPath);
+        return factory.read(get(), jsonPointer);
     }
 
     public <T> T getAs(Class<T> type) {
@@ -92,7 +93,7 @@ public record FlowRequest(
     }
 
     public JsonNode postForJson() {
-        return factory.read(post(), jsonPath);
+        return factory.read(post(), jsonPointer);
     }
 
     public <T> T postFor(Class<T> type) {

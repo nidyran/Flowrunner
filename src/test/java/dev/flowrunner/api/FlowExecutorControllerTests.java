@@ -57,6 +57,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -82,6 +83,7 @@ class FlowExecutorControllerTests {
     private final ExecutionStateStore stateStore;
     private final FlowExecutionRegistry executionRegistry;
     private final TestAuthenticator authenticator;
+    private final JsonMapper jsonMapper;
 
     @LocalServerPort
     private int port;
@@ -186,7 +188,7 @@ class FlowExecutorControllerTests {
 
     private void assertProblem(Response response, int status, String detail) {
         assertThat(response.statusCode()).isEqualTo(status);
-        assertThat(response.jsonPath().getString("detail")).isEqualTo(detail);
+        assertThat(jsonMapper.readTree(response.asString()).path("detail").asString()).isEqualTo(detail);
     }
 
     private Response post(String path, String body) {
