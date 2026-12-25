@@ -31,6 +31,8 @@ jobs:
         if: failure()
         run: |
           errors=$(awk '/^\[ERROR\] (Failures|Errors):/ {details=1} /^\[ERROR\] Tests run:/ {details=0} (details || /^\[ERROR\]/) && !seen[$0]++' build.log | head -n 150 | cut -c1-400)
+          causes=$(grep -hE "^Caused by:" build.log target/surefire-reports/*.txt 2>/dev/null | awk '!seen[$0]++' | head -n 8 | cut -c1-500)
+          errors="$causes"$'\n'"$errors"
           errors=${errors//'%'/'%25'}
           errors=${errors//$'\n'/'%0A'}
           echo "::error title=Build errors::$errors"

@@ -23,7 +23,6 @@
 package dev.flowrunner;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.web.server.ConfigurableWebServerFactory;
@@ -31,6 +30,7 @@ import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScan.Filter;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.core.env.Environment;
 
@@ -41,7 +41,7 @@ import java.net.InetAddress;
  * live in its own project.
  */
 @AutoConfiguration
-@ConditionalOnMissingBean(FlowrunnerApplication.class)
+@Conditional(UsedAsLibraryCondition.class)
 @ConfigurationPropertiesScan("dev.flowrunner")
 @ComponentScan(
         basePackages = "dev.flowrunner",
