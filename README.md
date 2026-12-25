@@ -371,6 +371,8 @@ The exit code is `1` when a flow failed or when there was no flow to run.
 java -jar target/flowrunner-exec.jar --spring.profiles.active=headless --spring.config.additional-location=file:examples/jsonplaceholder/
 ```
 
+`examples/keycloak` shows a login: its flows sign in to a local Keycloak, call it with the token, and check that a wrong password is refused. The workflow `login-example.yml` starts that Keycloak with a random password, and fails if the password or a token shows up in the reports.
+
 ## Properties
 
 | Property | Type | Default | Description |
