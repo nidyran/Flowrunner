@@ -27,6 +27,7 @@ import dev.flowrunner.execution.DimensionPathResolver;
 import dev.flowrunner.execution.FlowExecution;
 import dev.flowrunner.execution.FlowExecutionRegistry;
 import dev.flowrunner.execution.FlowExecutor;
+import dev.flowrunner.handlers.FlowRunnerHandler;
 import dev.flowrunner.http.RequestRunner;
 import dev.flowrunner.properties.FlowDimension;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,10 @@ public class FlowExecutorService {
 
     public FlowExecution runFlow(String type, Map<String, String> parameters, Map<String, String> input) {
         return flowExecutor.start(type, resolve(parameters), withoutNulls(input));
+    }
+
+    public FlowExecution runFlow(FlowRunnerHandler flow, Map<String, String> parameters, Map<String, String> input) {
+        return flowExecutor.start(flow, resolve(parameters), withoutNulls(input));
     }
 
     public FlowExecution runAllFlows(Map<String, String> parameters) {

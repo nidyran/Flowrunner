@@ -24,6 +24,7 @@ package dev.flowrunner.api;
 
 import dev.flowrunner.execution.InvalidDimensionPathException;
 import dev.flowrunner.handlers.FlowNotFoundException;
+import dev.flowrunner.script.ScriptAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -47,6 +48,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler({FlowNotFoundException.class, NoSuchElementException.class})
     public ResponseEntity<ProblemDetail> onNotFound(RuntimeException exception) {
         return problem(HttpStatus.NOT_FOUND, exception);
+    }
+
+    @ExceptionHandler(ScriptAccessException.class)
+    public ResponseEntity<ProblemDetail> onForbidden(RuntimeException exception) {
+        return problem(HttpStatus.FORBIDDEN, exception);
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, RuntimeException exception) {

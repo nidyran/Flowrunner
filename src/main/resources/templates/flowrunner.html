@@ -538,6 +538,7 @@
                         <button class="sidebar-icon-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
@@ -629,6 +630,7 @@
                         <button class="sidebar-icon-btn" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-moon"></i></button>
                         <button class="sidebar-icon-btn" onclick="showSettingsModal()" title="Settings"><i class="fas fa-cog"></i></button>
                         <button class="sidebar-icon-btn" onclick="showShortcutsModal()" title="Keyboard shortcuts"><i class="fas fa-keyboard"></i></button>
+                        <button class="sidebar-icon-btn" onclick="showScriptsModal()" title="Flow scripts"><i class="fas fa-code"></i></button>
                         <button class="sidebar-icon-btn" onclick="showReportsModal()" title="Reports"><i class="fas fa-chart-bar"></i></button>
                         <button class="sidebar-icon-btn" onclick="showAboutModal()" title="About"><i class="fas fa-info-circle"></i></button>
                     </div>
@@ -817,6 +819,25 @@
             <button class="btn-secondary" onclick="downloadDocument()"><i class="fas fa-download"></i> Download</button>
             <button class="btn-secondary" onclick="openDocumentInNewTab()">Open in New Tab</button>
             <button class="btn-secondary" onclick="closeDocumentModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts Modal -->
+<div class="modal-overlay" id="scriptsModal">
+    <div class="modal" style="max-width:960px;width:90vw;">
+        <div class="modal-header"><div class="modal-title"><i class="fas fa-code"></i> Flow scripts</div><button class="modal-close" onclick="closeModal('scriptsModal')" aria-label="Close"><i class="fas fa-times"></i></button></div>
+        <div class="modal-content">
+            <label for="scriptSelect">Script</label>
+            <select id="scriptSelect" onchange="openScript(this.value)"></select>
+            <textarea id="scriptEditor" aria-label="Script source" spellcheck="false" style="width:100%;height:45vh;margin-top:12px;font-family:monospace;white-space:pre;overflow:auto;"></textarea>
+            <p id="scriptMessage" role="status" style="white-space:pre-wrap;min-height:1.5em;"></p>
+            <div class="button-group">
+                <button class="btn-primary" onclick="runScript()">Run</button>
+                <button class="btn-secondary" onclick="validateScript()">Check</button>
+                <button class="btn-secondary" onclick="saveScript()">Save</button>
+                <button class="btn-secondary" id="scriptDeleteBtn" onclick="deleteScript()">Delete</button>
+            </div>
         </div>
     </div>
 </div>
@@ -2262,6 +2283,99 @@
     /* ══════════════════════════════════════════════════════════════
        MODALS
     ══════════════════════════════════════════════════════════════ */
+    /* ── Flow scripts ── */
+    const NEW_SCRIPT = `flow(type: 'my-flow', name: 'My flow') {
+    step('first') {
+        def response = api GET, '/'
+        check response.status == 200, 'unexpected status'
+    }
+}
+`;
+    let scripts = [];
+
+    async function callScriptApi(url, method = 'GET', body = null) {
+        const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+        if (!res.ok) throw new Error((await res.json().catch(() => null))?.detail || `HTTP ${res.status}`);
+        return res.status === 204 ? null : res.json();
+    }
+
+    // Shows the outcome of an action under the editor, whether it succeeded or not
+    async function reportScriptAction(action) {
+        const message = document.getElementById('scriptMessage');
+        try { message.textContent = await action(); }
+        catch (e) { message.textContent = e.message; }
+    }
+
+    async function showScriptsModal() {
+        document.getElementById('scriptsModal').classList.add('active');
+        await reportScriptAction(async () => { await reloadScripts(document.getElementById('scriptSelect').value); return ''; });
+    }
+
+    async function reloadScripts(type) {
+        scripts = await callScriptApi('/api/scripts');
+        const select = document.getElementById('scriptSelect');
+        select.replaceChildren(new Option('New script', ''), ...scripts.map(s => new Option(`${s.name} (${s.source.toLowerCase()})`, s.type)));
+        openScript(scripts.some(s => s.type === type) ? type : '');
+    }
+
+    function openScript(type) {
+        const script = scripts.find(s => s.type === type);
+        document.getElementById('scriptSelect').value = type;
+        document.getElementById('scriptEditor').value = script ? script.script : NEW_SCRIPT;
+        document.getElementById('scriptMessage').textContent = '';
+        const del = document.getElementById('scriptDeleteBtn');
+        del.disabled = !script || script.source === 'BUNDLED';
+        del.textContent = script?.source === 'OVERRIDE' ? 'Restore the bundled one' : 'Delete';
+    }
+
+    function scriptDraft() {
+        const opened = scripts.find(s => s.type === document.getElementById('scriptSelect').value);
+        return { script: document.getElementById('scriptEditor').value, revision: opened?.revision };
+    }
+
+    async function refreshFlows() {
+        await loadConfig();
+        populateFlowSelect();
+    }
+
+    function validateScript() {
+        return reportScriptAction(async () => { await callScriptApi('/api/scripts/validate', 'POST', scriptDraft()); return 'The script is valid.'; });
+    }
+
+    function saveScript() {
+        return reportScriptAction(async () => {
+            const saved = await callScriptApi('/api/scripts', 'PUT', scriptDraft());
+            await reloadScripts(saved.type);
+            await refreshFlows();
+            return 'Saved.';
+        });
+    }
+
+    function deleteScript() {
+        const type = document.getElementById('scriptSelect').value;
+        if (!confirm(`Delete your version of the script "${type}"?`)) return;
+        return reportScriptAction(async () => {
+            await callScriptApi(`/api/scripts/${encodeURIComponent(type)}`, 'DELETE');
+            await reloadScripts(type);
+            await refreshFlows();
+            return 'Deleted.';
+        });
+    }
+
+    function runScript() {
+        return reportScriptAction(async () => {
+            if (!isPathFullySelected('flow')) throw new Error('Select every required dimension of the Flow page first.');
+            let input;
+            try { input = JSON.parse(document.getElementById('requestBody').value || '{}'); }
+            catch { throw new Error('The parameters of the Flow page are not valid JSON.'); }
+            const draft = { ...scriptDraft(), input };
+            await callScriptApi('/api/scripts/validate', 'POST', draft);
+            closeModal('scriptsModal');
+            flowExecutor.execute(`/api/scripts/run?${dimensionQueryString('flow')}`, draft);
+            return '';
+        });
+    }
+
     /* ── Reports of suites ── */
     let reportsRunning = false;
 

@@ -42,8 +42,8 @@ The flow runner's logger will support rich, structured output:
 The [feature comparison](https://nidyran.github.io/Flowrunner/comparison/flowrunner-vs-original.html) lists what Flowrunner still lacks compared with the original tool, and what it adds.
 
 - [ ] Complete the migration of the project with the main features
-- [ ] Headless mode to run the existing flows and generate a report from CI
-- [ ] Allow defining flows in a declarative way
+- [x] Headless mode to run the existing flows and generate a report from CI
+- [x] Allow defining flows in a declarative way
 
 ## Concepts
 
@@ -239,6 +239,40 @@ public class ListOrdersHandler implements FlowRunnerHandler {
 
 There is no login, so the application only accepts connections from its own machine unless `FLOWRUNNER_ADDRESS` is set.
 
+### Flows as scripts
+
+A flow can also be a Groovy script, added without rebuilding the application. Scripts are read from `flows/` on the classpath and from the `flows` folder of the storage directory, at startup; sub-folders are fine. A stored script replaces a bundled one of the same type.
+
+```groovy
+flow(type: 'create-order', name: 'Create an order', module: 'Orders', supports: '.*\\.customer',
+     params: [item: [description: 'What to order', required: true]]) {
+
+    step('create') {
+        def response = api POST, '/orders', body: [item: params.item], expect: [201]
+        save id: response.body.id
+    }
+    step('wait') {
+        poll(attempts: 10, every: '2s') { api(GET, "/orders/${steps.create.id}").body.status == 'READY' }
+    }
+}
+```
+
+`flow(...)` also takes `description`, `manual`, `authenticated`, `incognito`, `isolated`, `sinceVersion`, `untilVersion` and `tags`, with the meaning they have in `FlowRunnerHandler`.
+
+| Verb | Purpose |
+|---|---|
+| `step(id, name:, continueOnFailure:) { }` | Part of the flow, with its own log section |
+| `api METHOD, path, query:, headers:, form:, parts:, body:, contentType:, expect:` | Send a request; returns `status`, `headers`, `body` and `raw` |
+| `check condition, message` | Fail unless the condition holds |
+| `poll(attempts:, every:) { }`, `pause '2s'` | Repeat until the result is true; wait |
+| `save`, `set` | Keep values, read as `steps.<id>.<name>` and `vars.<name>` |
+| `switchTo dimension, key`, `login`, `logout`, `incognito` | Change the path or the session |
+| `runFlow type, name: value` | Run another flow in the same session |
+| `attach name, bytes`, `info`, `success`, `warn`, `json` | Write to the log |
+| `params`, `path`, `attribute(name)`, `bean(Class)`, `uuid()` | Parameters, current path and its attributes, Spring beans |
+
+With `flowrunner.scripts.editable: true`, scripts can also be written and run from the UI. **A script can do anything the application can**, so only enable it where everyone who can reach the application may control its machine account.
+
 ### Attributes used by the engine
 
 The engine reads these `metadata` entries. Each is inherited from the levels above, and a deeper level overrides it. Flows can read any other entry with `ExecutionContext.current().getPath().attribute("name")`.
@@ -321,6 +355,9 @@ The exit code is `1` when a flow failed or when there was no flow to run.
 | `flowrunner.reports.ntfy.report-base-url` | string | — | Public address of this application, to link the report from the notification. |
 | `flowrunner.samples.enabled` | boolean | `true` | Whether the sample flows are available. |
 | `flowrunner.headless.enabled` | boolean | `false` | Whether the application runs the suite once and exits. |
+| `flowrunner.scripts.location` | string | `classpath*:flows/**/*.groovy` | Where the scripts shipped with the application are. |
+| `flowrunner.scripts.editable` | boolean | `false` | Whether scripts can be written and run over HTTP, see the warning above. |
+| `flowrunner.scripts.allowed-hosts` | set | `localhost`, `127.0.0.1`, `[::1]` | Host names the script endpoints answer to. |
 
 ## Known issues
 
