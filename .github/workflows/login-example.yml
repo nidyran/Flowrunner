@@ -1,0 +1,79 @@
+name: Login example
+
+# Logs in to a real Keycloak, started for this run only with a random password, and checks that no secret is reported.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["examples/keycloak/**", ".github/workflows/login-example.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start Keycloak
+        shell: bash
+        run: |
+          password=$(openssl rand -hex 16)
+          echo "::add-mask::$password"
+          echo "PRACTICE_PASSWORD=$password" >> "$GITHUB_ENV"
+          mkdir realm
+          sed "s/PRACTICE_PASSWORD/$password/" examples/keycloak/realm.json > realm/realm.json
+          docker run -d --name keycloak -p 127.0.0.1:8180:8080 -v "$PWD/realm:/opt/keycloak/data/import:ro" \
+            quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Package
+        shell: bash
+        run: ./mvnw -B -q package -DskipTests -Drewrite.skip=true 2>&1 | tee run.log
+
+      - name: Wait for Keycloak
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://localhost:8180/realms/practice/.well-known/openid-configuration && exit 0
+            sleep 2
+          done
+          echo "::error title=Keycloak::$(docker logs keycloak 2>&1 | tail -n 15 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          exit 1
+
+      - name: Run the flows
+        shell: bash
+        run: |
+          java -jar target/flowrunner-exec.jar --spring.profiles.active=headless \
+            --spring.config.additional-location=file:examples/keycloak/ \
+            --flowrunner.storage.directory=target/login 2>&1 | tee run.log
+
+      - name: Check that no secret was reported
+        if: always()
+        shell: bash
+        run: |
+          reports=$(find target/login/reports -type f | wc -l)
+          masked=$(grep -rhoF -- '***' target/login/reports | wc -l)
+          leaks=$(grep -rlE -- "$PRACTICE_PASSWORD|eyJ[A-Za-z0-9_-]{10,}" target/login run.log || true)
+          echo "::notice title=Secrets::$reports report files, $masked masked values, files with a secret: ${leaks:-none}"
+          [[ $reports -gt 0 && $masked -gt 0 && -z "$leaks" ]]
+
+      # Makes the result readable from the run summary, without opening its log
+      - name: Summarize
+        if: always()
+        shell: bash
+        run: |
+          escape() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
+          mkdir -p target/login
+          junit=$(find target/login -name '*.xml' | head -n 1)
+          if [[ -n "$junit" ]]; then
+            echo "::notice title=Flows::$(grep -oE '<(testsuites?|testcase|failure|skipped)[ >][^>]*' "$junit" | cut -c1-400 | escape)"
+          fi
+          echo "::notice title=End of the log::$(tail -n 8 run.log | cut -c1-300 | escape)"

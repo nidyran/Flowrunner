@@ -1,0 +1,22 @@
+# A Keycloak started for the run on the same machine, see .github/workflows/login-example.yml
+flowrunner:
+  samples:
+    enabled: false
+  scripts:
+    location: file:examples/keycloak/flows/*.groovy
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        defaultValue: local
+        required: true
+    configuration:
+      - dimension: environment
+        key: local
+        name: Local Keycloak
+        metadata:
+          base-uri: http://localhost:8180
+          suite: true
+          username: demo
+          password: ${PRACTICE_PASSWORD}
+          openid: /realms/practice/protocol/openid-connect
