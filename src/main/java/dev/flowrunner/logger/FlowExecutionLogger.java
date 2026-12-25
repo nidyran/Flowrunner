@@ -23,15 +23,18 @@
 package dev.flowrunner.logger;
 
 import io.restassured.filter.Filter;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Component
@@ -271,6 +274,55 @@ public class FlowExecutionLogger {
 
         private int totalRequests;
 
+        @Getter(AccessLevel.NONE)
+        private SecretMasker masker = new SecretMasker(SecretMasker.DEFAULT_WORDS);
+        @Getter(AccessLevel.NONE)
+        @Setter(AccessLevel.NONE)
+        private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+
+        /**
+         * Hides a value wherever it appears in the following entries, unless it is too short to be told from a word.
+         */
+        public void hide(String secret) {
+            if (SecretMasker.isSearchable(secret)) {
+                secrets.add(secret.strip());
+            }
+        }
+
+        /**
+         * Hides the values whose name is sensitive.
+         */
+        public void hideSensitive(Map<String, ?> values) {
+            values.forEach((name, value) -> {
+                if (value instanceof Map<?, ?> nested) {
+                    Map<String, Object> children = new HashMap<>();
+                    nested.forEach((key, child) -> children.put(String.valueOf(key), child));
+                    hideSensitive(children);
+                } else if (value != null && masker.isSensitive(name) && !isUrl(value)) {
+                    // The secret of a header follows its scheme, such as Bearer
+                    hide(StringUtils.substringAfterLast(" " + value, " "));
+                    hide(value.toString());
+                }
+            });
+        }
+
+        /**
+         * An address to get a token from is no secret, although its name says token.
+         */
+        private static boolean isUrl(Object value) {
+            return value.toString().matches("(?i)https?://.*");
+        }
+
+        private void mask(LogEntry entry) {
+            entry.setData(masker.mask(entry.getData(), secrets));
+            entry.getMetadata().replaceAll((name, value) -> {
+                if (value instanceof String text) {
+                    return masker.mask(text, secrets);
+                }
+                return value;
+            });
+        }
+
         public synchronized void flushTo(Logger logger) {
             complete();
             long requestCount = batchEntries.stream()
@@ -293,6 +345,7 @@ public class FlowExecutionLogger {
                 if (entry.getTimestamp() == 0) {
                     entry.setTimestamp(System.currentTimeMillis());
                 }
+                mask(entry);
                 sink.tryEmitNext(entry);
                 if (batchLogging) {
                     batchEntries.add(entry);

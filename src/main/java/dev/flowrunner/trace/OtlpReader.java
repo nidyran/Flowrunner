@@ -23,12 +23,14 @@
 package dev.flowrunner.trace;
 
 import com.google.protobuf.ByteString;
+import dev.flowrunner.logger.SecretMasker;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.common.v1.AnyValue;
 import io.opentelemetry.proto.common.v1.KeyValue;
 import io.opentelemetry.proto.trace.v1.ResourceSpans;
 import io.opentelemetry.proto.trace.v1.Span;
 import io.opentelemetry.proto.trace.v1.Status;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -44,9 +46,12 @@ import java.util.zip.GZIPInputStream;
  * Reads the spans that OpenTelemetry agents export.
  */
 @Component
+@RequiredArgsConstructor
 public class OtlpReader {
 
     private static final String SERVICE_NAME = "service.name";
+
+    private final SecretMasker secretMasker;
 
     public List<TraceSpan> read(byte[] request, String encoding) {
         try (InputStream input = decode(request, encoding)) {
@@ -68,7 +73,7 @@ public class OtlpReader {
         return input;
     }
 
-    private static TraceSpan toSpan(String service, Span span) {
+    private TraceSpan toSpan(String service, Span span) {
         return new TraceSpan(
                 hex(span.getTraceId()),
                 hex(span.getSpanId()),
@@ -79,18 +84,26 @@ public class OtlpReader {
                 span.getStartTimeUnixNano(),
                 (span.getEndTimeUnixNano() - span.getStartTimeUnixNano()) / 1_000,
                 span.getStatus().getCode() == Status.StatusCode.STATUS_CODE_ERROR,
-                span.getStatus().getMessage(),
+                secretMasker.mask(span.getStatus().getMessage(), List.of()),
                 valuesOf(span.getAttributesList()));
     }
 
-    private static String serviceOf(ResourceSpans resource) {
+    private String serviceOf(ResourceSpans resource) {
         return valuesOf(resource.getResource().getAttributesList()).getOrDefault(SERVICE_NAME, "unknown");
     }
 
-    private static Map<String, String> valuesOf(List<KeyValue> attributes) {
+    private Map<String, String> valuesOf(List<KeyValue> attributes) {
         Map<String, String> values = new LinkedHashMap<>();
-        attributes.forEach(attribute -> values.put(attribute.getKey(), textOf(attribute.getValue())));
+        attributes.forEach(attribute -> values.put(
+                attribute.getKey(), masked(attribute.getKey(), textOf(attribute.getValue()))));
         return values;
+    }
+
+    private String masked(String name, String value) {
+        if (secretMasker.isSensitive(name)) {
+            return SecretMasker.MASK;
+        }
+        return secretMasker.mask(value, List.of());
     }
 
     private static String textOf(AnyValue value) {

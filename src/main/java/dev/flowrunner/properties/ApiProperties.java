@@ -22,18 +22,25 @@
  */
 package dev.flowrunner.properties;
 
+import dev.flowrunner.logger.SecretMasker;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * @param maskedKeys   metadata whose key contains one of these words is hidden by the configuration endpoint
+ * @param maskedKeys   values whose name contains one of these words are hidden in the configuration endpoint, logs,
+ *                     reports and traces
  * @param allowedHosts host names the application answers to
  */
 @ConfigurationProperties(prefix = "flowrunner.api")
 public record ApiProperties(
-        @DefaultValue({"password", "secret", "token", "authorization", "api-key"}) List<String> maskedKeys,
+        List<String> maskedKeys,
         @DefaultValue({"localhost", "127.0.0.1", "[::1]"}) Set<String> allowedHosts) {
+
+    public ApiProperties {
+        maskedKeys = Objects.requireNonNullElse(maskedKeys, SecretMasker.DEFAULT_WORDS);
+    }
 }

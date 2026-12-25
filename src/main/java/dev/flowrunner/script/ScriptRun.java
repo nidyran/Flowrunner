@@ -120,6 +120,7 @@ public class ScriptRun {
     /** Stores values for the following steps, read as {@code vars.name}. */
     public void set(Map<String, Object> values) {
         vars.putAll(values);
+        FlowExecutionLogger.getLogger().hideSensitive(values);
     }
 
     /** Stores values of the current step, read as {@code steps.stepId.name}. */
@@ -128,6 +129,7 @@ public class ScriptRun {
             throw new IllegalStateException("save can only be used in a step");
         }
         steps.computeIfAbsent(openSteps.peek(), id -> new LinkedHashMap<>()).putAll(values);
+        FlowExecutionLogger.getLogger().hideSensitive(values);
     }
 
     public Map<String, Object> api(String method, String path) {

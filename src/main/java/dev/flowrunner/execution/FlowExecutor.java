@@ -25,6 +25,7 @@ package dev.flowrunner.execution;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import dev.flowrunner.handlers.FlowRunnerRegistry;
 import dev.flowrunner.logger.FlowExecutionLogger;
+import dev.flowrunner.logger.SecretMasker;
 import dev.flowrunner.properties.ExecutionProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,7 @@ public class FlowExecutor {
     private final PreconditionEvaluator preconditionEvaluator;
     private final ExecutionProperties executionProperties;
     private final ApplicationEventPublisher eventPublisher;
+    private final SecretMasker secretMasker;
 
     public FlowExecution start(String type, DimensionPath path, Map<String, String> parameters) {
         return start(flowRegistry.get(type), path, parameters);
@@ -87,8 +89,10 @@ public class FlowExecutor {
      */
     public FlowExecution launch(String type, DimensionPath path, Consumer<FlowExecution> task) {
         FlowExecution execution = new FlowExecution(type, path);
+        execution.getLogger().setMasker(secretMasker);
         execution.start(() -> {
             FlowExecutionLogger.setLogger(execution.getLogger());
+            path.instances().forEach(instance -> execution.getLogger().hideSensitive(instance.getMetadata()));
             try {
                 task.accept(execution);
             } catch (Throwable e) {
@@ -106,6 +110,7 @@ public class FlowExecutor {
      */
     public FlowStatus runFlow(FlowRunnerHandler handler, DimensionPath path, Map<String, String> parameters) {
         FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
+        logger.hideSensitive(parameters);
         long start = System.nanoTime();
         boolean failedBefore = logger.isFailed();
         boolean skippedBefore = logger.isSkipped();

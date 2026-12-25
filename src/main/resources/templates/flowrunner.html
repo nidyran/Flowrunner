@@ -1988,7 +1988,7 @@
         const sel = `#${selMap[tab]}ResponseContainer .copy-btn[onclick*="Rentry"]`;
         const btn = document.querySelector(sel);
         if (!btn) return;
-        if (!confirm('This publishes the whole log on rentry.co, including the tokens and personal data of its requests. Continue?')) return;
+        if (!confirm('This publishes the whole log on rentry.co, including any personal data of its requests. Known passwords and tokens are hidden, but check the log for others. Continue?')) return;
         const orig = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Posting…';
         try {

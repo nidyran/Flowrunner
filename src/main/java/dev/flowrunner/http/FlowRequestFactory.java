@@ -26,6 +26,7 @@ import dev.flowrunner.execution.DimensionPath;
 import dev.flowrunner.execution.ExecutionContext;
 import dev.flowrunner.execution.ExecutionState;
 import dev.flowrunner.logger.FlowExecutionLogger;
+import dev.flowrunner.logger.SecretMasker;
 import dev.flowrunner.properties.HttpProperties;
 import io.restassured.RestAssured;
 import io.restassured.config.HttpClientConfig;
@@ -59,6 +60,7 @@ public class FlowRequestFactory {
     private final ObjectProvider<FlowFilter> filters;
     private final ObjectProvider<RequestCustomizer> customizers;
     private final RequestReplayStore replayStore;
+    private final SecretMasker secretMasker;
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -105,7 +107,7 @@ public class FlowRequestFactory {
         filters.orderedStream()
                 .filter(filter -> filter.supports(state.getPath()))
                 .forEach(specification::filter);
-        specification.filter(new RequestDetailsFilter(request, state, replayStore));
+        specification.filter(new RequestDetailsFilter(request, state, replayStore, secretMasker));
         specification.filters(FlowExecutionLogger.getLogFilters());
         return specification;
     }

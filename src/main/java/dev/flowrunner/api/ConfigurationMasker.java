@@ -22,7 +22,7 @@
  */
 package dev.flowrunner.api;
 
-import dev.flowrunner.properties.ApiProperties;
+import dev.flowrunner.logger.SecretMasker;
 import dev.flowrunner.properties.FlowDimensionInstance;
 import dev.flowrunner.properties.FlowProperties;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +30,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -40,9 +39,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ConfigurationMasker {
 
-    public static final String MASK = "***";
+    public static final String MASK = SecretMasker.MASK;
 
-    private final ApiProperties apiProperties;
+    private final SecretMasker secretMasker;
 
     public FlowProperties mask(FlowProperties properties) {
         return new FlowProperties(properties.dimensions(), maskInstances(properties.configuration()));
@@ -69,21 +68,12 @@ public class ConfigurationMasker {
     }
 
     private Object maskValue(String key, Object value) {
-        if (isSensitive(key)) {
+        if (secretMasker.isSensitive(key)) {
             return MASK;
         }
         if (value instanceof Map<?, ?> nested) {
             return maskValues(nested);
         }
         return value;
-    }
-
-    private boolean isSensitive(String key) {
-        String normalized = normalize(key);
-        return apiProperties.maskedKeys().stream().map(this::normalize).anyMatch(normalized::contains);
-    }
-
-    private String normalize(String key) {
-        return key.toLowerCase(Locale.ROOT).replaceAll("[-_.]", "");
     }
 }

@@ -65,7 +65,6 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <p>Porting the original will not fill these gaps. They need their own design.</p>
 <ul>
 <li><strong>Login and permissions.</strong> Neither application has them. Flowrunner limits the risk by listening on this machine only.</li>
-<li><strong>Tokens in logs and reports.</strong> Both record whole requests.</li>
 </ul></section>
 
 <section class="band" id="matrix"><h2>Full matrix</h2>
@@ -160,7 +159,7 @@ const data={
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],
 "Security, packaging and quality":[
 ["API access control","n","p","Still no login, but only this machine can connect by default and unknown host names are refused","Partly"],
-["Secrets masked in the API","n","y","In the configuration endpoint. Logs and reports still show whole requests","Done"],
+["Secrets masked in the API","n","y","Also in logs, reports, cURL commands and traces","Done"],
 ["Usable as a library","n","y","A plain jar with auto-configuration; not published to a repository yet","Done"],
 ["Docker image","y","y","Built and started by the CI","Done"],
 ["CI, code scanning and dependency updates","n","y","None found in the original's repository","Done"],

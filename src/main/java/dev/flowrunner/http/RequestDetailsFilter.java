@@ -24,6 +24,8 @@ package dev.flowrunner.http;
 
 import dev.flowrunner.execution.ExecutionState;
 import dev.flowrunner.logger.ApplicationRequestLoggingFilter;
+import dev.flowrunner.logger.FlowExecutionLogger;
+import dev.flowrunner.logger.SecretMasker;
 import io.restassured.filter.Filter;
 import io.restassured.filter.FilterContext;
 import io.restassured.response.Response;
@@ -40,13 +42,26 @@ class RequestDetailsFilter implements Filter {
     private final FlowRequest request;
     private final ExecutionState state;
     private final RequestReplayStore replayStore;
+    private final SecretMasker secretMasker;
 
     @Override
     public Response filter(
             FilterableRequestSpecification requestSpec, FilterableResponseSpecification responseSpec, FilterContext ctx) {
+        hideSecrets();
         ApplicationRequestLoggingFilter.enrichNextLogEntry("application", state.getPath().path());
-        ApplicationRequestLoggingFilter.enrichNextLogEntry("curl", CurlCommand.of(requestSpec));
+        ApplicationRequestLoggingFilter.enrichNextLogEntry("curl", CurlCommand.of(requestSpec, secretMasker));
         ApplicationRequestLoggingFilter.enrichNextLogEntry("curlHash", replayStore.add(request, state));
         return ctx.next(requestSpec, responseSpec);
+    }
+
+    /**
+     * Secrets sent under a telling name are also hidden where they come back under another one.
+     */
+    private void hideSecrets() {
+        FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
+        logger.hideSensitive(request.headers());
+        logger.hideSensitive(request.queryParams());
+        logger.hideSensitive(request.formParams());
+        logger.hideSensitive(request.parts());
     }
 }

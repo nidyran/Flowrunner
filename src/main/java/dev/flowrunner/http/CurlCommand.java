@@ -22,6 +22,7 @@
  */
 package dev.flowrunner.http;
 
+import dev.flowrunner.logger.SecretMasker;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.MultiPartSpecification;
 import lombok.AccessLevel;
@@ -33,39 +34,53 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Renders a request as a cURL command for a POSIX shell.
+ * Renders a request as a cURL command for a POSIX shell, without its secrets.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class CurlCommand {
 
-    static String of(FilterableRequestSpecification request) {
+    static String of(FilterableRequestSpecification request, SecretMasker masker) {
         List<String> arguments = new ArrayList<>();
-        arguments.add("curl -X %s %s".formatted(request.getMethod(), quote(request.getURI())));
+        arguments.add("curl -X %s %s".formatted(request.getMethod(), quote(maskText(masker, request.getURI()))));
         boolean multipart = !request.getMultiPartParams().isEmpty();
         request.getHeaders().asList().stream()
                 // cURL generates the multipart content type itself, with its boundary
                 .filter(header -> !multipart || !"Content-Type".equalsIgnoreCase(header.getName()))
-                .forEach(header -> arguments.add("-H " + quote(header.getName() + ": " + header.getValue())));
+                .forEach(header -> arguments.add("-H " + quote(header.getName() + ": " + maskValue(masker, header.getName(), header.getValue()))));
         if (request.getCookies().exist()) {
             String cookies = request.getCookies().asList().stream()
-                    .map(cookie -> cookie.getName() + "=" + cookie.getValue())
+                    .map(cookie -> cookie.getName() + "=" + SecretMasker.MASK)
                     .collect(Collectors.joining("; "));
             arguments.add("-b " + quote(cookies));
         }
-        request.getFormParams().forEach((name, value) -> arguments.add("--data-urlencode " + quote(name + "=" + value)));
-        request.getMultiPartParams().forEach(part -> arguments.add("-F " + quote(render(part))));
+        request.getFormParams().forEach((name, value) -> arguments.add("--data-urlencode " + quote(name + "=" + maskValue(masker, name, value))));
+        request.getMultiPartParams().forEach(part -> arguments.add("-F " + quote(render(part, masker))));
         Object body = request.getBody();
         if (body != null) {
-            arguments.add("--data-raw " + quote(String.valueOf(body)));
+            arguments.add("--data-raw " + quote(maskText(masker, String.valueOf(body))));
         }
         return String.join(" \\\n  ", arguments);
     }
 
-    private static String render(MultiPartSpecification part) {
+    private static String render(MultiPartSpecification part, SecretMasker masker) {
         if (StringUtils.isNotEmpty(part.getFileName())) {
             return "%s=@%s".formatted(part.getControlName(), part.getFileName());
         }
-        return "%s=%s".formatted(part.getControlName(), part.getContent());
+        return "%s=%s".formatted(part.getControlName(), maskValue(masker, part.getControlName(), part.getContent()));
+    }
+
+    /**
+     * Values are masked before they are quoted: quotes would hide where a value ends.
+     */
+    private static String maskValue(SecretMasker masker, String name, Object value) {
+        if (masker.isSensitive(name)) {
+            return SecretMasker.MASK;
+        }
+        return maskText(masker, String.valueOf(value));
+    }
+
+    private static String maskText(SecretMasker masker, String text) {
+        return masker.mask(text, List.of());
     }
 
     private static String quote(String value) {

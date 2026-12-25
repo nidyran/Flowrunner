@@ -22,6 +22,7 @@
  */
 package dev.flowrunner.execution;
 
+import dev.flowrunner.logger.FlowExecutionLogger;
 import io.restassured.filter.cookie.CookieFilter;
 import lombok.Getter;
 import lombok.Setter;
@@ -40,7 +41,6 @@ public class ExecutionState {
     private final Credentials credentials;
     private final CookieFilter cookieFilter = new CookieFilter();
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
-    @Setter
     private String accessToken;
     @Setter
     private boolean authenticated;
@@ -73,11 +73,17 @@ public class ExecutionState {
         return new ExecutionState(path, newCredentials);
     }
 
+    public void setAccessToken(String newAccessToken) {
+        accessToken = newAccessToken;
+        FlowExecutionLogger.getLogger().hide(newAccessToken);
+    }
+
     public <T> Optional<T> getAttribute(String name, Class<T> type) {
         return Optional.ofNullable(attributes.get(name)).map(type::cast);
     }
 
     public void setAttribute(String name, Object value) {
         attributes.put(name, value);
+        FlowExecutionLogger.getLogger().hideSensitive(Map.of(name, value));
     }
 }

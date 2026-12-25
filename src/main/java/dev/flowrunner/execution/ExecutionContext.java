@@ -22,9 +22,9 @@
  */
 package dev.flowrunner.execution;
 
+import dev.flowrunner.logger.FlowExecutionLogger;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import org.jspecify.annotations.NonNull;
 
 import java.util.HashMap;
@@ -35,7 +35,6 @@ import java.util.Objects;
  * What the flow on the current thread runs with: its parameters and the session it currently acts in.
  */
 @Getter
-@Setter
 @RequiredArgsConstructor
 public class ExecutionContext {
 
@@ -56,6 +55,19 @@ public class ExecutionContext {
 
     public static void clear() {
         ACTIVE.remove();
+    }
+
+    /**
+     * Continues in another session, whose secrets the log then hides.
+     */
+    public void setState(ExecutionState newState) {
+        state = newState;
+        FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
+        newState.getPath().instances().forEach(instance -> logger.hideSensitive(instance.getMetadata()));
+        logger.hide(newState.getAccessToken());
+        if (newState.getCredentials() != null) {
+            logger.hide(newState.getCredentials().password());
+        }
     }
 
     public DimensionPath getPath() {

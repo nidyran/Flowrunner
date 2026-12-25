@@ -283,7 +283,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `list-executions`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `list-executions`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the requests and responses, without the secrets described below. The last two tools also need `flowrunner.scripts.editable`.
 
 ### Using it as a library
 
@@ -322,7 +322,7 @@ The engine reads these `metadata` entries. Each is inherited from the levels abo
 | `suite` | Whether suites run on the path |
 | `jdbc-url`, `jdbc-username`, `jdbc-password` | Database used by `SqlClient` and the script verbs `sql` and `sqlUpdate`. Keep the password out of the URL, which isn't hidden |
 
-The configuration endpoint hides sensitive values. The log does not: it shows requests in full, including tokens.
+Logs, reports, cURL commands and traces show `***` instead of secrets: values whose name contains one of the words of `flowrunner.api.masked-keys`, cookies, bearer tokens and the passwords of the configuration, wherever they come back. Requests are still sent, and replayed, with the real values. Three things to know: a secret under an unrelated name isn't recognized, so add its word to the list; attached documents are kept as they are; and reports written by earlier versions still hold their secrets, so delete those you don't need.
 
 ### Extension points
 
@@ -378,7 +378,7 @@ The exit code is `1` when a flow failed or when there was no flow to run.
 | `flowrunner.http.connect-timeout` | duration | `10s` | Longest time to connect to a target system. |
 | `flowrunner.http.read-timeout` | duration | `30s` | Longest time to wait for a response. |
 | `flowrunner.http.relaxed-https` | boolean | `false` | Whether certificates are accepted without being verified. |
-| `flowrunner.api.masked-keys` | list | `password`, `secret`, `token`, `authorization`, `api-key` | Metadata whose key contains one of these words is hidden by the configuration endpoint. |
+| `flowrunner.api.masked-keys` | list | `password`, `passwd`, `secret`, `token`, `authorization`, `api-key`, `cookie`, `session-id` | Values whose name contains one of these words are hidden in the configuration endpoint, logs, reports and traces. Your list replaces the default one.| Metadata whose key contains one of these words is hidden by the configuration endpoint. |
 | `flowrunner.suite.parallelism` | integer | `1` | How many flows of a suite run at the same time. |
 | `flowrunner.storage.directory` | path | `.flowrunner` in the home directory | Where reports, the schedule and statistics are kept. |
 | `flowrunner.reports.max-reports` | integer | `100` | How many reports are kept; older ones are deleted. |
