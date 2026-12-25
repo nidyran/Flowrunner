@@ -22,6 +22,8 @@
  */
 package dev.flowrunner.api;
 
+import dev.flowrunner.catalog.ApiCatalog;
+import dev.flowrunner.catalog.ApiOperation;
 import dev.flowrunner.execution.DimensionPath;
 import dev.flowrunner.execution.DimensionPathResolver;
 import dev.flowrunner.execution.FlowExecution;
@@ -35,6 +37,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
@@ -46,6 +49,7 @@ public class FlowExecutorService {
     private final FlowExecutor flowExecutor;
     private final FlowExecutionRegistry executionRegistry;
     private final RequestRunner requestRunner;
+    private final ApiCatalog apiCatalog;
 
     public FlowExecution runFlow(String type, Map<String, String> parameters, Map<String, String> input) {
         return flowExecutor.start(type, resolve(parameters), withoutNulls(input));
@@ -62,6 +66,10 @@ public class FlowExecutorService {
     public FlowExecution sendRequest(
             Map<String, String> parameters, String method, String path, boolean authenticated, JsonNode payload) {
         return requestRunner.start(resolve(parameters), method, path, authenticated, bodyOf(method, payload));
+    }
+
+    public List<ApiOperation> searchOperations(Map<String, String> parameters, String keyword) {
+        return apiCatalog.search(resolve(parameters), keyword);
     }
 
     public FlowExecution replayRequest(String id) {

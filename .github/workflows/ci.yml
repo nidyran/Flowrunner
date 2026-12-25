@@ -61,7 +61,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build the image
-        run: docker build -t flowrunner .
+        shell: bash
+        run: |
+          if ! docker build --progress=plain -t flowrunner . 2>&1 | tee docker.log; then
+            echo "::error title=Image build::$(grep -vE 'sha256:|Download' docker.log | tail -n 40 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
 
       - name: Check that the application answers
         run: |

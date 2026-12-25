@@ -38,5 +38,5 @@ public record FlowDimension(
      * Keys no dimension can have: they name the other parameters sent along with the dimension values.
      */
     public static final Set<String> RESERVED_KEYS =
-            Set.of("type", "path", "method", "authenticated", "username", "password");
+            Set.of("type", "path", "method", "authenticated", "username", "password", "keyword");
 }

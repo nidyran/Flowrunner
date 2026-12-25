@@ -110,6 +110,16 @@ class ScriptedFlowTests {
     }
 
     @Test
+    void fakeDataIsTheSameForTheSameSeed() throws InterruptedException {
+        String script = "flow(type: 'fake') { info \"hello ${fake.name().firstName()}\" }";
+        List<String> first = messages(run(script, Map.of("seed", "42")));
+
+        assertThat(first).contains("Fake data seed: 42").anyMatch(message -> message.matches("hello \\S.*"));
+        assertThat(messages(run(script, Map.of("seed", "42"))))
+                .containsAll(first.stream().filter(message -> message.startsWith("hello")).toList());
+    }
+
+    @Test
     void pollRepeatsUntilTheConditionIsMet() throws InterruptedException {
         FlowExecution execution = run("""
                 flow(type: 'polling') {

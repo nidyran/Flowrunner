@@ -1,0 +1,38 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/orders/{id}": {
+      "parameters": [{"$ref": "#/components/parameters/Id"}],
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Read an order",
+        "tags": ["orders"],
+        "parameters": [{"name": "expand", "in": "query", "schema": {"type": "boolean"}}],
+        "responses": {
+          "404": {"description": "Unknown"},
+          "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}
+        }
+      }
+    },
+    "/orders": {
+      "post": {
+        "summary": "Create an order",
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+        "responses": {"201": {"description": "Created"}}
+      }
+    }
+  },
+  "components": {
+    "parameters": {"Id": {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}},
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "customer": {"$ref": "#/components/schemas/Customer"},
+          "parent": {"$ref": "#/components/schemas/Order"}
+        }
+      },
+      "Customer": {"type": "object", "properties": {"name": {"type": "string"}}}
+    }
+  }
+}

@@ -25,6 +25,8 @@ package dev.flowrunner.mcp;
 import dev.flowrunner.api.FlowExecutorService;
 import dev.flowrunner.api.ScriptDraft;
 import dev.flowrunner.api.ScriptService;
+import dev.flowrunner.catalog.ApiCatalog;
+import dev.flowrunner.catalog.ApiOperation;
 import dev.flowrunner.execution.DimensionPath;
 import dev.flowrunner.execution.DimensionPathResolver;
 import dev.flowrunner.execution.FlowExecution;
@@ -37,9 +39,12 @@ import dev.flowrunner.report.ReportPage;
 import dev.flowrunner.report.ReportService;
 import dev.flowrunner.script.StoredScript;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -56,12 +61,16 @@ public class FlowTools {
             "Value of each dimension by its key, e.g. {\"environment\": \"dev\", \"application\": \"customer\"}. "
                     + "Dimensions left out take their default value.";
 
+    private static final int MAX_OPERATIONS = 25;
+
     private final FlowRunnerRegistry flowRegistry;
     private final DimensionPathResolver pathResolver;
     private final FlowExecutorService flowExecutorService;
     private final FlowExecutionRegistry executionRegistry;
     private final ReportService reportService;
     private final ScriptService scriptService;
+    private final ApiCatalog apiCatalog;
+    private final JsonMapper jsonMapper;
 
     @McpTool(name = "list-paths", description = "List the dimension paths flows can run on, e.g. dev.customer.web.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
@@ -107,6 +116,44 @@ public class FlowTools {
                 .toList();
     }
 
+    @McpTool(name = "send-request", description = "Send one HTTP request to the API behind a path, then use flow-status "
+            + "and flow-logs to read the response.")
+    public ExecutionStatus sendRequest(
+            @McpToolParam(description = "GET, POST, PUT, PATCH or DELETE.") String method,
+            @McpToolParam(description = "Path of the operation, with its query string.") String path,
+            @McpToolParam(description = DIMENSIONS) Map<String, String> dimensions,
+            @McpToolParam(description = "Whether to log in first.") boolean authenticated,
+            @McpToolParam(description = "JSON body.", required = false) String body) {
+        return ExecutionStatus.of(
+                flowExecutorService.sendRequest(dimensions, method, path, authenticated, parse(body)));
+    }
+
+    @McpTool(name = "find-operations", description = "Search the operations of the API behind a path, from its "
+            + "OpenAPI document. Use describe-operation for the parameters and schemas.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public List<OperationSummary> findOperations(
+            @McpToolParam(description = DIMENSIONS) Map<String, String> dimensions,
+            @McpToolParam(description = "Words the operation must all contain, e.g. create account.") String keyword) {
+        return apiCatalog.search(pathResolver.resolve(dimensions), keyword).stream()
+                .limit(MAX_OPERATIONS)
+                .map(OperationSummary::of)
+                .toList();
+    }
+
+    @McpTool(name = "describe-operation", description = "Parameters, body and response schemas of an operation.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public ApiOperation describeOperation(
+            @McpToolParam(description = DIMENSIONS) Map<String, String> dimensions,
+            @McpToolParam(description = "Returned by find-operations.") String id) {
+        return apiCatalog.get(pathResolver.resolve(dimensions), id);
+    }
+
+    @McpTool(name = "refresh-operations", description = "Read the OpenAPI document of a path again. "
+            + "Returns how many operations it has.")
+    public int refreshOperations(@McpToolParam(description = DIMENSIONS) Map<String, String> dimensions) {
+        return apiCatalog.refresh(pathResolver.resolve(dimensions));
+    }
+
     @McpTool(name = "cancel-flow", description = "Stop an execution.")
     public ExecutionStatus cancelFlow(@McpToolParam(description = "Returned by run-flow.") String executionId) {
         FlowExecution execution = find(executionId);
@@ -150,9 +197,23 @@ public class FlowTools {
         return scriptService.save(new ScriptDraft(script, revision, null));
     }
 
+    private JsonNode parse(String body) {
+        if (StringUtils.isBlank(body)) {
+            return null;
+        }
+        return jsonMapper.readTree(body);
+    }
+
     private FlowExecution find(String executionId) {
         return executionRegistry.find(executionId)
                 .orElseThrow(() -> new NoSuchElementException("Unknown execution '%s'".formatted(executionId)));
+    }
+
+    public record OperationSummary(String id, String method, String path, String summary) {
+
+        static OperationSummary of(ApiOperation operation) {
+            return new OperationSummary(operation.id(), operation.method(), operation.path(), operation.summary());
+        }
     }
 
     public record LogLine(LogEntryType kind, String text) {

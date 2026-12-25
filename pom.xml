@@ -38,6 +38,7 @@
         <rewrite-maven-plugin.version>6.46.1</rewrite-maven-plugin.version>
         <rewrite-static-analysis.version>2.41.1</rewrite-static-analysis.version>
         <rest-assured.version>7.0.0</rest-assured.version>
+        <datafaker.version>2.5.4</datafaker.version>
         <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
 
@@ -76,6 +77,11 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>net.datafaker</groupId>
+            <artifactId>datafaker</artifactId>
+            <version>${datafaker.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

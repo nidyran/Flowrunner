@@ -35,22 +35,20 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 </style></head><body>
 
 <header class="band">
-<h1>Flowrunner has the foundation, not yet the engine</h1>
-<p>The original can run flows, record them, report on them and expose them to AI agents. Flowrunner can describe and validate its configuration and show a UI, but <strong>nothing in it runs a flow yet</strong>. In return, it is free of the fixed banking model that the original is built around.</p>
-<p class="mute">Compared on 25 December 2026 by reading both codebases: Flowrunner <code>e757b2d</code> and flow-executor-backend <code>2596310f</code>. The original was not run.</p>
+<h1>Flowrunner now runs flows, and lacks the tools around them</h1>
+<p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>Traces, AI summaries and the live debug pages are still missing</strong>, and it can’t yet be used as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
+<p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, not against a real target system.</p>
 <div class="nums" id="nums"></div>
-<nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to port</a></nav>
+<nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to do next</a></nav>
 </header>
 
 <section class="band" id="here"><h2>Missing in Flowrunner</h2>
-<p>In the order they block other work.</p>
 <div class="cols">
-<div><h3>1. Running a flow</h3><p>No executor, execution context or session state. The UI calls <code>/flow/executor/handle</code>, <code>/handle-api</code>, <code>/handle-curl</code> and <code>/run-all-flows</code>; all four return 404.</p></div>
-<div><h3>2. Making HTTP and SQL calls</h3><p>The logging filters exist, but there is no request factory, request builder, cookie handling, login reuse or SQL client for a flow to use.</p></div>
-<div><h3>3. Flow rules</h3><p>No preconditions, manual-only flows, version ranges, environment tags, or incognito and isolated modes.</p></div>
-<div><h3>4. Unattended runs</h3><p>No command-line mode, suite runner, HTML reports, scheduling, retention or notifications.</p></div>
-<div><h3>5. Flows without Java</h3><p>The original runs Groovy scripts that can be validated, saved, versioned and run without a restart. Flowrunner accepts only compiled handlers.</p></div>
-<div><h3>6. Tools around the engine</h3><p>No MCP server, traces, API catalog, statistics, AI summaries, stored environments or live state and debug pages.</p></div>
+<div><h3>Traces and live debugging</h3><p>No OpenTelemetry spans joined to requests, no live feed across runs, and no state or debug pages.</p></div>
+<div><h3>AI summaries</h3><p>The log can show insights, but nothing produces them.</p></div>
+<div><h3>Script helpers</h3><p>No generated files or bundled assets for scripts.</p></div>
+<div><h3>Agent tools</h3><p>15 MCP tools against 30: none for environments, schedules, traces or running until the first failure.</p></div>
+<div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, no statistics page, and selectors that only follow the first dimension of each level.</p></div>
 </div></section>
 
 <section class="band" id="there"><h2>Missing in the original</h2>
@@ -66,48 +64,32 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <section class="band" id="both"><h2>Missing in both</h2>
 <p>Porting the original will not fill these gaps. They need their own design.</p>
 <ul>
-<li><strong>Access control.</strong> Neither application has a login or permissions on its API.</li>
-<li><strong>Secret masking.</strong> The original's <code>/config</code> endpoint includes application credentials in its response model. Flowrunner's returns instance metadata unmasked. Fix this before Flowrunner can run real flows.</li>
-<li><strong>Build-friendly results.</strong> No failing exit code and no JUnit XML, so a CI job cannot tell that a headless suite failed.</li>
-<li><strong>Parallel suites.</strong> The original runs flows one after another. It has an async helper, but nothing uses it.</li>
-<li><strong>A whole-flow time limit.</strong> The original has HTTP timeouts and cancellation, but no limit on a flow's total duration.</li>
-<li><strong>Use as a library.</strong> Both build only a runnable application, so another project cannot depend on them to add its own flows.</li>
-<li><strong>Switching user from the UI.</strong> Both UIs have the dialog and call <code>/flow/executor/update-configuration</code>, but neither backend has that endpoint.</li>
+<li><strong>Login and permissions.</strong> Neither application has them. Flowrunner limits the risk by listening on this machine only.</li>
+<li><strong>Tokens in logs and reports.</strong> Both record whole requests.</li>
+<li><strong>Use as a library.</strong> Both build only a runnable application, so another project can’t depend on them to add its own Java flows. Flowrunner scripts avoid that need for simpler flows.</li>
 </ul></section>
 
 <section class="band" id="matrix"><h2>Full matrix</h2>
-<p class="mute">Phases follow the existing Flowrunner plan: 2 engine, 3 UI, 4 library packaging, 5 headless and reports, 6 declarative flows, 7 release. “Later” items are not in that plan.</p>
+<p class="mute">The last column tells whether Flowrunner has the feature: done, partly done, or left for later.</p>
 <div class="bar" id="bar"></div>
-<table class="stack"><thead><tr><th>Feature</th><th>Original</th><th>Flowrunner</th><th>Detail</th><th>Phase</th></tr></thead><tbody id="rows"></tbody></table>
+<table class="stack"><thead><tr><th>Feature</th><th>Original</th><th>Flowrunner</th><th>Detail</th><th>Flowrunner status</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="none" hidden>No feature matches.</p></section>
 
-<section class="band" id="port"><h2>What to port</h2>
-<p>The main cost is not size but coupling: the original's core reads the active application, channel and platform from fixed enums and static state. Each class below needs that replaced with Flowrunner's dimension path.</p>
-<div class="scroll"><table><thead><tr><th>Package</th><th>Files tied to fixed dimensions</th><th>Advice</th></tr></thead><tbody>
-<tr><td><code>spi</code>, <code>sdk</code>, <code>factory</code></td><td>16 of 36</td><td>Redesign around dimensions, reusing the behaviour</td></tr>
-<tr><td><code>declarative</code></td><td>12 of 32</td><td>Port after the engine is stable</td></tr>
-<tr><td><code>mcp</code></td><td>5 of 13</td><td>Port the run, status and log tools first</td></tr>
-<tr><td><code>headless</code>, <code>report</code></td><td>1 of 10</td><td>Port mostly as is, and add exit codes and JUnit XML</td></tr>
-<tr><td><code>stats</code>, <code>trace</code>, <code>ai</code>, <code>apidocs</code></td><td>0 of 33</td><td>Portable, but optional: keep them out of the core</td></tr>
-<tr><td><code>handlers</code>, most of <code>filter</code></td><td>Not measured</td><td>Leave behind: 60 Java flows and the login, OTP, device and signature logic belong to the banking platform</td></tr>
-</tbody></table></div>
-<h2 style="margin-top:40px">Recommended order</h2>
+<section class="band" id="port"><h2>What to do next</h2>
 <ol>
-<li><strong>Engine:</strong> execution context, executor, cancellation, request factory and the <code>handle</code> endpoint. One real sample flow proves it from the UI.</li>
-<li><strong>Flow rules and safety:</strong> preconditions, manual flag, skipped status and secret masking.</li>
-<li><strong>UI endpoints:</strong> API tester, cURL replay and run all.</li>
-<li><strong>Library packaging,</strong> so that private flows live outside the public repository.</li>
-<li><strong>Headless runs and reports,</strong> then declarative flows, then the optional tools.</li>
+<li><strong>Try it on a real system.</strong> It needs a <code>FlowAuthenticator</code> for that system’s login, kept outside the public repository.</li>
+<li><strong>Package it as a library,</strong> so that private Java flows and authenticators have somewhere to live.</li>
+<li><strong>Then the optional tools:</strong> traces and AI summaries, outside the core.</li>
 </ol></section>
 
 <section class="band"><h2>Size and basis</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Original</th><th>Flowrunner</th></tr></thead><tbody>
-<tr><td>Main Java files</td><td>342</td><td>19</td></tr>
-<tr><td>Main Java lines</td><td>32,809</td><td>1,392</td></tr>
-<tr><td>Test methods</td><td>785</td><td>152</td></tr>
-<tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>1 empty sample</td></tr>
-<tr><td>MCP tools</td><td>30</td><td>0</td></tr>
-<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,577 in 1 page</td></tr>
+<tr><td>Main Java files</td><td>342</td><td>112</td></tr>
+<tr><td>Main Java lines</td><td>32,809</td><td>8,793, licence headers included</td></tr>
+<tr><td>Test methods</td><td>785</td><td>238</td></tr>
+<tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
+<tr><td>MCP tools</td><td>30</td><td>15</td></tr>
+<tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,854 in 1 page</td></tr>
 <tr><td>Java and Spring Boot</td><td>21 and 4.1.0</td><td>25 and 4.2.0</td></tr>
 </tbody></table></div>
 <p class="mute" style="margin-top:16px">Counts come from text searches of the source, so treat them as close rather than exact. “Yes” means the code is present, not that it was tested here. No hosts, accounts or credentials from the original are included.</p></section>
@@ -119,69 +101,69 @@ const data={
 ["User-defined dimensions","n","y","Original uses Java enums; Flowrunner reads a tree of any depth from YAML","Done"],
 ["Startup validation with all errors listed","n","y","FlowConfigurationValidator","Done"],
 ["Hooks before and after loading","n","y","Pre and post load visitors","Done"],
-["Default dimension values","n","p","defaultValue can be declared, but nothing uses it","2"],
-["Create, edit and delete environments at runtime","y","n","Stored in a database; property-defined ones are read-only","Later"],
-["Enable or disable an environment","y","n","enabled, headless and report flags","5"]],
+["Default dimension values","n","y","Applied to dimensions left out of a request","Done"],
+["Create, edit and delete environments at runtime","y","y","Flowrunner validates and saves the whole tree as a JSON file","Done"],
+["Enable or disable an environment","y","p","A path opts in to suites with suite: true; there is no general switch","Partly"]],
 "Flow definition":[
 ["Java flow handlers","y","y","Both discover Spring beans","Done"],
 ["Name, module and parameters","y","y","Shown in both UIs","Done"],
-["Flow description","y","p","Declared in Flowrunner, but not returned by its API","3"],
+["Flow description","y","y","Shown in the log and returned by both APIs","Done"],
 ["Where a flow is supported","y","y","Fixed sets in the original; patterns in Flowrunner","Done"],
-["Preconditions, with optional repair","y","n","Check, adjust, check again, then warn or skip. 9 in the original","2"],
-["Manual-only flows","y","n","Left out of “run all” and suites","2"],
-["Version range and environment tags","y","n","Could be expressed as instance metadata","2"],
-["Incognito and isolated modes","y","n","Fresh session per flow or per application","2"],
-["Declarative flows","y","n","Groovy scripts with API, SQL, form upload, wait, call and check steps","6"],
-["Register flows without a restart","y","n","The original's registry protects Java flows from being replaced","6"]],
+["Preconditions, with optional repair","y","y","Check, adjust, check again, then warn or skip","Done"],
+["Manual-only flows","y","y","Left out of “run all” and suites","Done"],
+["Version range and environment tags","y","y","Read from the version and tags attributes in Flowrunner","Done"],
+["Incognito and isolated modes","y","y","Fresh session per flow, or for each path it visits","Done"],
+["Declarative flows","y","y","Groovy scripts in both, with a different syntax. Running drafts over HTTP must be enabled in Flowrunner","Done"],
+["Register flows without a restart","y","y","Java flows are protected from being replaced","Done"]],
 "Execution":[
-["Run one flow","y","n","Flowrunner never calls handler.run()","2"],
-["Run all flows","y","n","Button present in Flowrunner; endpoint missing","3"],
-["Cancel a run","y","n","Closing the stream stops the flow at its next log line","2"],
-["Execution context and session state","y","n","Cookies, tokens, user, device and custom values","2"],
-["Reuse a login between flows","y","n","Shared state cache","2"],
-["HTTP request factory and builder","y","n","Timeouts, SSL option, typed responses and paging","2"],
-["Pluggable request filters","y","n","Ordered beans, selected by application","2"],
-["SQL client with connection pool","y","n","Flowrunner only has an SQL log type","Later"],
-["Fake data generation","y","n","Datafaker, with a repeatable seed in declarative flows","6"],
-["Skipped status","y","n","Separate from passed and failed","2"],
-["Whole-flow time limit","n","n","The original only limits HTTP calls","2"],
-["Parallel suite","n","n","The original runs flows in sequence","Later"]],
+["Run one flow","y","y","Streamed log","Done"],
+["Run all flows","y","y","One after the other","Done"],
+["Cancel a run","y","y","Flowrunner also interrupts a waiting flow","Done"],
+["Execution context and session state","y","y","Cookies, token, user and custom values","Done"],
+["Reuse a login between flows","y","y","One login per user and path. Flowrunner ships no login: it needs a FlowAuthenticator","Done"],
+["HTTP request factory and builder","y","p","Timeouts, SSL option and typed responses; no paging helper in Flowrunner","Partly"],
+["Pluggable request filters","y","y","Ordered beans, selected by path in Flowrunner","Done"],
+["SQL client with connection pool","y","p","Flowrunner opens a connection per statement","Partly"],
+["Fake data generation","y","y","Datafaker with a repeatable seed, in scripts","Done"],
+["Skipped status","y","y","Separate from passed and failed","Done"],
+["Whole-flow time limit","n","y","10 minutes by default","Done"],
+["Parallel suite","n","y","flowrunner.suite.parallelism, 1 by default","Done"]],
 "Logging":[
 ["Structured log entries","y","y","Sections, requests, SQL, JSON, Markdown and more","Done"],
 ["Request logged before it is sent","y","y","The original does it through its cURL handler","Done"],
 ["Complete replay for late readers","n","y","Original uses a bounded buffer","Done"],
 ["Safe writes from several threads","p","y","Original protects its stored list, not the live stream","Done"],
-["Copy as cURL and replay","y","p","UI is ready, but the backend never supplies the command","3"],
+["Copy as cURL and replay","y","y","Flowrunner keeps the latest 200 requests","Done"],
 ["Live debug feed across all runs","y","n","Latest requests, responses and SQL","Later"],
 ["Distributed traces and sequence diagrams","y","n","OpenTelemetry spans joined to each request","Later"],
 ["AI summary of a run","y","n","Gemini, Ollama or OpenAI; off by default","Later"]],
 "User interface":[
 ["Flow picker, history, themes and panels","y","y","Shared design","Done"],
-["Selectors built from the configuration","n","p","Only follows the first child dimension at each level, and requires optional ones","3"],
-["API tester","y","p","Form present in Flowrunner; endpoint missing","3"],
-["Document viewer and downloads","y","p","Viewer present; /download is not served","3"],
-["Switch user","p","p","Both UIs call an endpoint that does not exist","3"],
-["Edit configuration values in place","n","p","Kept in the browser only, never sent to the server","3"],
-["Filter logs by type","y","n","","3"],
-["Declarative flow editor","y","n","Validate, save, revert and run a draft","6"],
-["Reports, states, debug and MCP pages","y","n","","Later"],
+["Selectors built from the configuration","n","p","Only follows the first child dimension at each level","Partly"],
+["API tester","y","y","With or without login","Done"],
+["Document viewer and downloads","y","y","Documents are served sandboxed in Flowrunner","Done"],
+["Switch user","p","y","The endpoint is missing in the original","Done"],
+["Edit configuration values in place","n","y","As JSON, validated before it is saved","Done"],
+["Filter logs by type","y","p","Flowrunner only filters warnings and errors","Partly"],
+["Declarative flow editor","y","y","Check, save, restore and run a draft","Done"],
+["Reports, states, debug and MCP pages","y","p","Only reports","Partly"],
 ["Resizable panels and settings window","n","y","Found only in Flowrunner's UI code","Done"]],
 "Automation and integrations":[
-["Headless mode","y","n","Runs all non-manual flows, then writes a report","5"],
-["HTML reports","y","n","With summary, history and retention","5"],
-["Scheduled reports","y","n","Interval can be changed from the UI","5"],
-["Notifications","y","n","Sent through ntfy","5"],
-["Run until first failure and resume","y","n","Available through MCP","5"],
-["Failing exit code or JUnit XML","n","n","Needed for CI","5"],
-["MCP server","y","n","30 tools to run, inspect and write flows","Later"],
-["API catalog","y","n","Searchable operations from OpenAPI documents","Later"],
-["Usage statistics","y","n","Requests, flows and MCP calls","Later"],
+["Headless mode","y","y","Runs all non-manual flows, then writes a report","Done"],
+["HTML reports","y","y","With summary, history and retention","Done"],
+["Scheduled reports","y","y","Interval can be changed from the UI","Done"],
+["Notifications","y","y","Sent through ntfy","Done"],
+["Run until first failure and resume","y","p","In Flowrunner’s suite runner, but not reachable from its API","Partly"],
+["Failing exit code or JUnit XML","n","y","Both","Done"],
+["MCP server","y","p","15 tools against 30. Off by default","Partly"],
+["API catalog","y","p","OpenAPI operations searched through the API and MCP; no page in Flowrunner","Partly"],
+["Usage statistics","y","p","Flows and responses, through the API only","Partly"],
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],
 "Security, packaging and quality":[
-["API access control","n","n","","2"],
-["Secrets masked in the API","n","n","Do this before running real flows","2"],
+["API access control","n","p","Still no login, but only this machine can connect by default and unknown host names are refused","Partly"],
+["Secrets masked in the API","n","y","In the configuration endpoint. Logs and reports still show whole requests","Done"],
 ["Usable as a library","n","n","Needs a separate core and starter","4"],
-["Docker image","y","n","","7"],
+["Docker image","y","y","Built and started by the CI","Done"],
 ["CI, code scanning and dependency updates","n","y","None found in the original's repository","Done"],
 ["Coverage and API documentation published","n","y","GitHub Pages","Done"],
 ["Licence and README","n","y","","Done"]]};
@@ -192,7 +174,7 @@ $('nums').innerHTML=[['here','features the original has and Flowrunner lacks or 
 const L={y:'● Yes',p:'◐ Partial',n:'○ No'},C={y:'',p:'part',n:'no'};
 let cur='all';
 $('bar').innerHTML=Object.keys(f).map(k=>`<button id="f-${k}" aria-pressed="${k==cur}">${f[k][0]} (${n(k)})</button>`).join('')+'<input id="q" type="search" placeholder="Search features" aria-label="Search features">';
-const draw=()=>{const q=$('q').value.toLowerCase();let h='';for(const a in data){const r=data[a].filter(x=>f[cur][1](x)&&(a+x[0]+x[3]).toLowerCase().includes(q));if(r.length)h+=`<tr class="area"><td colspan="5">${a}</td></tr>`+r.map(x=>`<tr><td><strong>${x[0]}</strong></td><td data-l="Original" class="s ${C[x[1]]}">${L[x[1]]}</td><td data-l="Flowrunner" class="s ${C[x[2]]}">${L[x[2]]}</td><td>${x[3]}</td><td data-l="Phase" class="s">${x[4]}</td></tr>`).join('')}
+const draw=()=>{const q=$('q').value.toLowerCase();let h='';for(const a in data){const r=data[a].filter(x=>f[cur][1](x)&&(a+x[0]+x[3]).toLowerCase().includes(q));if(r.length)h+=`<tr class="area"><td colspan="5">${a}</td></tr>`+r.map(x=>`<tr><td><strong>${x[0]}</strong></td><td data-l="Original" class="s ${C[x[1]]}">${L[x[1]]}</td><td data-l="Flowrunner" class="s ${C[x[2]]}">${L[x[2]]}</td><td>${x[3]}</td><td data-l="Status" class="s">${x[4]}</td></tr>`).join('')}
 $('rows').innerHTML=h;$('none').hidden=!!h};
 for(const k in f)$('f-'+k).onclick=()=>{cur=k;for(const j in f)$('f-'+j).setAttribute('aria-pressed',j==k);draw()};
 $('q').oninput=draw;draw();

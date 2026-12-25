@@ -35,6 +35,7 @@ import io.restassured.response.Response;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
+import net.datafaker.Faker;
 import org.codehaus.groovy.runtime.typehandling.DefaultTypeTransformation;
 
 import java.time.Duration;
@@ -46,10 +47,13 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -74,6 +78,7 @@ public class ScriptRun {
     @Getter
     private final Map<String, Map<String, Object>> steps = new LinkedHashMap<>();
     private final Deque<String> openSteps = new ArrayDeque<>();
+    private Faker faker;
 
     /** Dimension path the flow currently runs on. */
     public DimensionPath getPath() {
@@ -253,6 +258,21 @@ public class ScriptRun {
 
     public String uuid() {
         return UUID.randomUUID().toString();
+    }
+
+    /**
+     * Generator of fake names, addresses and so on, e.g. {@code fake.name().firstName()}. Its seed is logged: give it
+     * back as parameter {@code seed} to get the same values again.
+     */
+    public Faker getFake() {
+        if (faker == null) {
+            long seed = Optional.ofNullable(params.get("seed"))
+                    .map(Long::parseLong)
+                    .orElseGet(() -> ThreadLocalRandom.current().nextLong(1_000_000));
+            FlowExecutionLogger.info("Fake data seed: %d".formatted(seed));
+            faker = new Faker(new Random(seed));
+        }
+        return faker;
     }
 
     public void info(Object message) {
