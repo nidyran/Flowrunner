@@ -37,7 +37,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <header class="band">
 <h1>Flowrunner now runs flows, and lacks a few tools around them</h1>
 <p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries and sequence diagrams are still missing.</strong> Other projects can use it as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
-<p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, not against a real target system.</p>
+<p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, and by three flows that read from a public practice API. It has not been tried on a system with a login.</p>
 <div class="nums" id="nums"></div>
 <nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to do next</a></nav>
 </header>
@@ -73,7 +73,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 
 <section class="band" id="port"><h2>What to do next</h2>
 <ol>
-<li><strong>Try it on a real system.</strong> It needs a <code>FlowAuthenticator</code> for that system’s login, kept outside the public repository.</li>
+<li><strong>Try it on a system with a login.</strong> It needs a <code>FlowAuthenticator</code> for that system’s login, kept outside the public repository.</li>
 <li><strong>Publish the library</strong> to a Maven repository, so that private projects don’t have to build it first.</li>
 <li><strong>Then the optional tools:</strong> sequence diagrams and AI summaries, outside the core.</li>
 </ol></section>
