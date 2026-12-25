@@ -283,7 +283,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `get-configuration`, `save-configuration`, `get-schedule`, `set-schedule`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
 
 ### Docker
 

@@ -47,7 +47,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <div><h3>Live debugging</h3><p>No live feed across runs, no state or debug pages, and no diagrams of the collected traces.</p></div>
 <div><h3>AI summaries</h3><p>The log can show insights, but nothing produces them.</p></div>
 <div><h3>Script helpers</h3><p>No generated files or bundled assets for scripts.</p></div>
-<div><h3>Agent tools</h3><p>18 MCP tools against 30: none for environments or schedules.</p></div>
+<div><h3>Agent tools</h3><p>22 MCP tools against 30: none for debugging or statistics.</p></div>
 <div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, and no pages for statistics or the API catalog.</p></div>
 </div></section>
 
@@ -84,11 +84,11 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 
 <section class="band"><h2>Size and basis</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Original</th><th>Flowrunner</th></tr></thead><tbody>
-<tr><td>Main Java files</td><td>342</td><td>117</td></tr>
-<tr><td>Main Java lines</td><td>32,809</td><td>9,203, licence headers included</td></tr>
-<tr><td>Test methods</td><td>785</td><td>242</td></tr>
+<tr><td>Main Java files</td><td>342</td><td>118</td></tr>
+<tr><td>Main Java lines</td><td>32,809</td><td>9,288, licence headers included</td></tr>
+<tr><td>Test methods</td><td>785</td><td>245</td></tr>
 <tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
-<tr><td>MCP tools</td><td>30</td><td>18</td></tr>
+<tr><td>MCP tools</td><td>30</td><td>22</td></tr>
 <tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,854 in 1 page</td></tr>
 <tr><td>Java and Spring Boot</td><td>21 and 4.1.0</td><td>25 and 4.2.0</td></tr>
 </tbody></table></div>
@@ -155,7 +155,7 @@ const data={
 ["Notifications","y","y","Sent through ntfy","Done"],
 ["Run until first failure and resume","y","y","Through its API and MCP","Done"],
 ["Failing exit code or JUnit XML","n","y","Both","Done"],
-["MCP server","y","p","18 tools against 30. Off by default","Partly"],
+["MCP server","y","p","22 tools against 30. Off by default","Partly"],
 ["API catalog","y","p","OpenAPI operations searched through the API and MCP; no page in Flowrunner","Partly"],
 ["Usage statistics","y","p","Flows and responses, through the API only","Partly"],
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],

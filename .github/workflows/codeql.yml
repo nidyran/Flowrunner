@@ -37,7 +37,16 @@ jobs:
           languages: ${{ matrix.language }}
 
       - name: Build
-        run: ./mvnw -B -DskipTests package
+        shell: bash
+        run: ./mvnw -B -DskipTests package | tee build.log
+
+      - name: Summarize errors
+        if: failure()
+        run: |
+          errors=$(awk '/^\[ERROR\] (Failures|Errors):/ {details=1} /^\[ERROR\] Tests run:/ {details=0} (details || /^\[ERROR\]/) && !seen[$0]++' build.log | head -n 150 | cut -c1-400)
+          errors=${errors//'%'/'%25'}
+          errors=${errors//$'\n'/'%0A'}
+          echo "::error title=Build errors::$errors"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
