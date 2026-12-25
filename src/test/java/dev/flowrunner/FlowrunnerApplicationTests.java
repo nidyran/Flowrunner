@@ -41,7 +41,7 @@ class FlowrunnerApplicationTests {
 
     @Test
     void mainMethodCanBeInvoked() {
-        assertThatCode(() -> FlowrunnerApplication.main(new String[]{}))
+        assertThatCode(() -> FlowrunnerApplication.main(new String[]{"--server.port=0"}))
                 .doesNotThrowAnyException();
     }
 }

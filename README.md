@@ -13,9 +13,9 @@ Flowrunner lets developers and testers define, configure, and run API flows — 
 ## Built with
 
 [![Java](https://img.shields.io/badge/Java-21-orange)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.0-6DB33F)](https://spring.io/projects/spring-boot)
-[![REST Assured](https://img.shields.io/badge/REST_Assured-6.0.0-DF4C4C)](https://rest-assured.io/)
-[![Jackson](https://img.shields.io/badge/Jackson-3.1.4-brightgreen)](https://github.com/FasterXML/jackson)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.0-6DB33F)](https://spring.io/projects/spring-boot)
+[![REST Assured](https://img.shields.io/badge/REST_Assured-7.0.0-DF4C4C)](https://rest-assured.io/)
+[![Jackson](https://img.shields.io/badge/Jackson-3.1.8-brightgreen)](https://github.com/FasterXML/jackson)
 
 ## Why this project exists
 
