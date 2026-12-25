@@ -39,6 +39,8 @@ The flow runner's logger will support rich, structured output:
 
 ## Roadmap
 
+The [feature comparison](https://nidyran.github.io/Flowrunner/comparison/flowrunner-vs-original.html) lists what Flowrunner still lacks compared with the original tool, and what it adds.
+
 - [ ] Complete the migration of the project with the main features
 - [ ] Headless mode to run the existing flows and generate a report from CI
 - [ ] Allow defining flows in a declarative way

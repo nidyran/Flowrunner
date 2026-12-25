@@ -31,6 +31,9 @@ jobs:
       - name: Generate Javadoc
         run: ./mvnw -B javadoc:javadoc
 
+      - name: Add the comparison report
+        run: cp -r ai-docs/comparison target/site/comparison
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
