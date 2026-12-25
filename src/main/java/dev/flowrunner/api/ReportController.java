@@ -76,8 +76,10 @@ public class ReportController {
     }
 
     @PostMapping("/run")
-    public ResponseEntity<Void> run() {
-        return acceptedOrConflict(reportService.start());
+    public ResponseEntity<Void> run(
+            @RequestParam(defaultValue = "false") boolean stopOnFailure,
+            @RequestParam(required = false) String resumeFrom) {
+        return acceptedOrConflict(reportService.start(stopOnFailure, resumeFrom));
     }
 
     @PostMapping("/cancel")

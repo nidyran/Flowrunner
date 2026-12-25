@@ -282,7 +282,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
 
 ### Docker
 
@@ -326,7 +326,7 @@ Each run is stored under `flowrunner.storage.directory` as a web page, a JUnit X
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /reports/run`, `POST /reports/cancel` | Start or stop a suite; `409` when one is already running, or none is |
+| `POST /reports/run?stopOnFailure=true&resumeFrom=...`, `POST /reports/cancel` | Start or stop a suite. Both parameters are optional: end at the first failed flow, and skip the flows before the given type; `409` when one is already running, or none is |
 | `GET /reports?page=0&size=20` | Stored reports, latest first |
 | `GET /reports/latest`, `GET /reports/{name}` | A report as a web page |
 | `GET /reports/{name}/junit` | A report as JUnit XML |

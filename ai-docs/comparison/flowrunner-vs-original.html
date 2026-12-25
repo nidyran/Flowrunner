@@ -47,8 +47,8 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <div><h3>Traces and live debugging</h3><p>No OpenTelemetry spans joined to requests, no live feed across runs, and no state or debug pages.</p></div>
 <div><h3>AI summaries</h3><p>The log can show insights, but nothing produces them.</p></div>
 <div><h3>Script helpers</h3><p>No generated files or bundled assets for scripts.</p></div>
-<div><h3>Agent tools</h3><p>15 MCP tools against 30: none for environments, schedules, traces or running until the first failure.</p></div>
-<div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, no statistics page, and selectors that only follow the first dimension of each level.</p></div>
+<div><h3>Agent tools</h3><p>17 MCP tools against 30: none for environments, schedules or traces.</p></div>
+<div><h3>Smaller gaps</h3><p>No connection pool, no paging helper, and no pages for statistics or the API catalog.</p></div>
 </div></section>
 
 <section class="band" id="there"><h2>Missing in the original</h2>
@@ -88,7 +88,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <tr><td>Main Java lines</td><td>32,809</td><td>8,793, licence headers included</td></tr>
 <tr><td>Test methods</td><td>785</td><td>238</td></tr>
 <tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
-<tr><td>MCP tools</td><td>30</td><td>15</td></tr>
+<tr><td>MCP tools</td><td>30</td><td>17</td></tr>
 <tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>2,854 in 1 page</td></tr>
 <tr><td>Java and Spring Boot</td><td>21 and 4.1.0</td><td>25 and 4.2.0</td></tr>
 </tbody></table></div>
@@ -139,7 +139,7 @@ const data={
 ["AI summary of a run","y","n","Gemini, Ollama or OpenAI; off by default","Later"]],
 "User interface":[
 ["Flow picker, history, themes and panels","y","y","Shared design","Done"],
-["Selectors built from the configuration","n","p","Only follows the first child dimension at each level","Partly"],
+["Selectors built from the configuration","n","y","Follow every branch of the dimension tree","Done"],
 ["API tester","y","y","With or without login","Done"],
 ["Document viewer and downloads","y","y","Documents are served sandboxed in Flowrunner","Done"],
 ["Switch user","p","y","The endpoint is missing in the original","Done"],
@@ -153,9 +153,9 @@ const data={
 ["HTML reports","y","y","With summary, history and retention","Done"],
 ["Scheduled reports","y","y","Interval can be changed from the UI","Done"],
 ["Notifications","y","y","Sent through ntfy","Done"],
-["Run until first failure and resume","y","p","In Flowrunner’s suite runner, but not reachable from its API","Partly"],
+["Run until first failure and resume","y","y","Through its API and MCP","Done"],
 ["Failing exit code or JUnit XML","n","y","Both","Done"],
-["MCP server","y","p","15 tools against 30. Off by default","Partly"],
+["MCP server","y","p","17 tools against 30. Off by default","Partly"],
 ["API catalog","y","p","OpenAPI operations searched through the API and MCP; no page in Flowrunner","Partly"],
 ["Usage statistics","y","p","Flows and responses, through the API only","Partly"],
 ["Server mode without the UI","y","y","A profile in the original; a property in Flowrunner","Done"]],

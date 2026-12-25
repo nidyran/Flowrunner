@@ -114,10 +114,10 @@ class ReportServiceTests {
         slow = true;
         try {
             int before = reportService.list(0, 20).totalItems();
-            assertThat(reportController.run().getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            assertThat(reportController.run(false, null).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
             assertThat(slowFlowStarted.await(10, TimeUnit.SECONDS)).isTrue();
             assertThat(reportController.status().running()).isTrue();
-            assertThat(reportController.run().getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(reportController.run(false, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
             assertThat(reportController.cancel().getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
             reportService.await();
@@ -127,6 +127,17 @@ class ReportServiceTests {
         } finally {
             slow = false;
         }
+    }
+
+    @Test
+    void suiteResumesFromAFlowOfTheSuite() throws InterruptedException {
+        assertThat(reportController.run(true, "failing").getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        reportService.await();
+
+        assertThat(reportController.status().completedFlows()).isEqualTo(1);
+        assertThatThrownBy(() -> reportController.run(false, "nope"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Flow 'nope' is not part of the suite");
     }
 
     @Test

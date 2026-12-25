@@ -74,6 +74,15 @@ public class SuiteRunner {
     }
 
     /**
+     * Refuses a flow to resume from that would leave the suite empty, and so successful.
+     */
+    public void requirePlanned(String type) {
+        if (StringUtils.isNotBlank(type) && resume(plan(), type).isEmpty()) {
+            throw new IllegalArgumentException("Flow '%s' is not part of the suite".formatted(type));
+        }
+    }
+
+    /**
      * Runs the suite and waits for its end. Interrupting the calling thread stops the flows in progress and returns
      * what ran so far.
      */

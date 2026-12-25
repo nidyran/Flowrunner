@@ -163,8 +163,23 @@ public class FlowTools {
 
     @McpTool(name = "run-suite", description = "Start a suite of every flow on the paths open to suites. "
             + "Returns false when one is already running. Its report then appears in list-reports.")
-    public boolean runSuite() {
-        return reportService.start();
+    public boolean runSuite(
+            @McpToolParam(description = "Whether the first failed flow ends the suite.", required = false)
+            Boolean stopOnFailure,
+            @McpToolParam(description = "Type of the flow to resume from, e.g. the one that failed.", required = false)
+            String resumeFrom) {
+        return reportService.start(Boolean.TRUE.equals(stopOnFailure), resumeFrom);
+    }
+
+    @McpTool(name = "suite-status", description = "Whether a suite is running, and how many flows it has completed.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public SuiteStatus suiteStatus() {
+        return new SuiteStatus(reportService.isRunning(), reportService.completedFlows());
+    }
+
+    @McpTool(name = "cancel-suite", description = "Stop the running suite. Returns false when there is none.")
+    public boolean cancelSuite() {
+        return reportService.cancel();
     }
 
     @McpTool(name = "list-reports", description = "Results of the latest suites.",
@@ -207,6 +222,9 @@ public class FlowTools {
     private FlowExecution find(String executionId) {
         return executionRegistry.find(executionId)
                 .orElseThrow(() -> new NoSuchElementException("Unknown execution '%s'".formatted(executionId)));
+    }
+
+    public record SuiteStatus(boolean running, int completedFlows) {
     }
 
     public record OperationSummary(String id, String method, String path, String summary) {

@@ -917,7 +917,8 @@
        below for how dimensionLevels/configRoots/instancePaths/flows are derived.
     ══════════════════════════════════════════════════════════════ */
     let flows = [];
-    let dimensionLevels = [];   // [{key, name}], one per depth — [] if no dimensions are configured
+    let dimensionSchema = [];   // [{key, name, required, children}] as configured
+    let dimensionLevels = [];   // [{name}], one per depth, naming every dimension at that depth — [] if no dimensions are configured
     let configRoots = [];       // top-level configuration instances, as returned by the API
     let instancePaths = [];     // every dot-joined instance path through configRoots, at every depth
     let selections = { flow: [], api: [], userSwitcher: [] }; // per-tab arrays of chosen keys, aligned with dimensionLevels
@@ -1875,16 +1876,33 @@
     let executionHistory      = JSON.parse(localStorage.getItem('flowExecutorHistory') || '[]');
     let currentDocumentPath   = '';
 
+    // Configured instances behind the keys selected in a tab. Siblings can belong to different dimensions.
+    function selectedNodes(tab) {
+        const nodes = [];
+        let candidates = configRoots;
+        for (const key of selections[tab]) {
+            const node = key && candidates.find(n => n.key === key);
+            if (!node) break;
+            nodes.push(node);
+            candidates = node.children || [];
+        }
+        return nodes;
+    }
+
     // Builds "key1=value1&key2=value2..." for the currently selected dimension path of a tab.
     function dimensionQueryString(tab) {
-        return dimensionLevels
-            .map((lvl, i) => `${encodeURIComponent(lvl.key)}=${encodeURIComponent(selections[tab][i] || '')}`)
+        return selectedNodes(tab)
+            .map(node => `${encodeURIComponent(node.dimension)}=${encodeURIComponent(node.key)}`)
             .join('&');
     }
 
     function isPathFullySelected(tab) {
-        return dimensionLevels.length === 0
-            || dimensionLevels.every((level, i) => !level.required || !!selections[tab][i]);
+        let schema = dimensionSchema;
+        for (const node of selectedNodes(tab)) {
+            const dimension = schema.find(d => d.key === node.dimension);
+            schema = dimension ? dimension.children || [] : [];
+        }
+        return !schema.some(dimension => dimension.required);
     }
 
     async function executeFlow() {
@@ -2775,10 +2793,11 @@
     // Walks the schema's first-child chain into a flat list of levels; [] if empty.
     function collectDimensionLevels(schema) {
         const levels = [];
-        let node = schema[0];
-        while (node) {
-            levels.push({ key: node.key, required: !!node.required, name: node.name || humanizeSelectOption(node.key) });
-            node = (node.children || [])[0];
+        let dimensions = schema;
+        while (dimensions.length) {
+            const names = [...new Set(dimensions.map(d => d.name || humanizeSelectOption(d.key)))];
+            levels.push({ name: names.join(' / ') });
+            dimensions = dimensions.flatMap(d => d.children || []);
         }
         return levels;
     }
@@ -2787,6 +2806,7 @@
         const schema = Array.isArray(data.dimensions) ? data.dimensions : [];
         configRoots  = Array.isArray(data.configuration) ? data.configuration : [];
 
+        dimensionSchema = schema;
         dimensionLevels = collectDimensionLevels(schema);
 
         instancePaths = [];
@@ -2811,6 +2831,7 @@
             buildDerivedData(data, rawHandlers);
         } catch (e) {
             showToast('Failed to load configuration: ' + e.message, 'error');
+            dimensionSchema = [];
             dimensionLevels = [];
             configRoots = [];
             instancePaths = [];

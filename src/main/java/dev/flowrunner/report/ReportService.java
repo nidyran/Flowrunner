@@ -64,11 +64,21 @@ public class ReportService {
      * @return whether a report was started, false when one is already in progress
      */
     public synchronized boolean start() {
+        return start(false, null);
+    }
+
+    /**
+     * @param stopOnFailure whether the first failed flow ends the suite
+     * @param resumeFrom    type of the first flow to run, or null to run them all
+     * @return whether a report was started, false when one is already in progress
+     */
+    public synchronized boolean start(boolean stopOnFailure, String resumeFrom) {
+        suiteRunner.requirePlanned(resumeFrom);
         if (isRunning()) {
             return false;
         }
         completedFlows.set(0);
-        current = Thread.ofVirtual().name("report").start(this::generate);
+        current = Thread.ofVirtual().name("report").start(() -> generate(stopOnFailure, resumeFrom));
         return true;
     }
 
@@ -139,10 +149,10 @@ public class ReportService {
                 .orElseThrow(() -> new NoSuchElementException("Unknown report '%s'".formatted(name)));
     }
 
-    private void generate() {
+    private void generate(boolean stopOnFailure, String resumeFrom) {
         try {
             SuiteResult result = suiteRunner.run(
-                    new SuiteOptions(false, null, report -> completedFlows.incrementAndGet()));
+                    new SuiteOptions(stopOnFailure, resumeFrom, report -> completedFlows.incrementAndGet()));
             if (Thread.interrupted()) {
                 log.info("Report cancelled after {} flows", result.flows().size());
             } else {
