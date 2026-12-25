@@ -22,11 +22,12 @@
  */
 package dev.flowrunner.handlers;
 
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public interface FlowRunnerHandler {
 
@@ -51,8 +52,7 @@ public interface FlowRunnerHandler {
      * Implementations can override for custom naming.
      */
     default String friendlyName() {
-        String className = Strings.CS.removeEnd(this.getClass().getSimpleName(), "Handler");
-        return String.join(" ", StringUtils.splitByCharacterTypeCamelCase(className));
+        return FriendlyNames.of(this, "Handler");
     }
 
     String module();
@@ -68,6 +68,77 @@ public interface FlowRunnerHandler {
      * Default implementation returns an empty map.
      */
     default Map<String, String> getSupportedParameters() {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * Unique identifier of the flow, used to run it. Defaults to the friendly name in kebab case
+     * (e.g. {@code LimitOTPResendsHandler} to {@code limit-otp-resends}).
+     */
+    default String type() {
+        return friendlyName().toLowerCase(Locale.ROOT).replace(' ', '-');
+    }
+
+    /**
+     * Whether the flow is left out of "run all" and of suites. See {@link ManualFlowRunnerHandler}.
+     */
+    default boolean manual() {
+        return false;
+    }
+
+    /**
+     * Whether the user of the path is logged in before the flow starts, when an authenticator supports the path.
+     */
+    default boolean authenticated() {
+        return true;
+    }
+
+    /**
+     * Whether the flow starts from a fresh session, neither reusing nor sharing a login.
+     */
+    default boolean incognito() {
+        return false;
+    }
+
+    /**
+     * Whether every path the flow switches to also gets a fresh session. Implies {@link #incognito()}.
+     */
+    default boolean isolated() {
+        return false;
+    }
+
+    /**
+     * First version supported, inclusive, compared to the {@code version} attribute of the path.
+     */
+    default int sinceVersion() {
+        return 0;
+    }
+
+    /**
+     * First version no longer supported, exclusive.
+     */
+    default int untilVersion() {
+        return Integer.MAX_VALUE;
+    }
+
+    /**
+     * Tags the path must all carry in its {@code tags} attribute for this flow to run.
+     */
+    default Set<String> tags() {
+        return Collections.emptySet();
+    }
+
+    /**
+     * Checked in order before the flow runs.
+     */
+    default List<Precondition> preconditions() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Extra parameters given to the preconditions only, on top of those of the flow.
+     */
+    default Map<String, String> preconditionParameters() {
         return Collections.emptyMap();
     }
 }

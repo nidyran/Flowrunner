@@ -22,6 +22,7 @@
  */
 package dev.flowrunner.sample;
 
+import dev.flowrunner.execution.SessionManager;
 import dev.flowrunner.handlers.DimensionPattern;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import lombok.RequiredArgsConstructor;
@@ -35,9 +36,26 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class AuthenticationHandler implements FlowRunnerHandler {
+
+    private final SessionManager sessionManager;
     @Override
     public void run(Map<String, String> parameters) {
-        // No implementation for now, this flow handler is just for demonstration purposes
+        sessionManager.join();
+    }
+
+    @Override
+    public boolean incognito() {
+        return true;
+    }
+
+    @Override
+    public boolean authenticated() {
+        return false;
+    }
+
+    @Override
+    public String description() {
+        return "Logs the configured user in with a fresh session, when an authenticator supports the path.";
     }
 
     @Override

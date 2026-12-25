@@ -36,6 +36,8 @@ import java.util.*;
 @Slf4j
 @Component
 public class FlowExecutionLogger {
+
+    public static final String SUMMARY = "summary";
     private static final ThreadLocal<Logger> requestLogThreadLocal = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> ignoreNextLogCompleteThreadLocal = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
@@ -55,11 +57,15 @@ public class FlowExecutionLogger {
     public static void clear() {
         requestLogThreadLocal.remove();
         ignoreNextLogCompleteThreadLocal.remove();
-        ApplicationRequestLoggingFilter.ACTIVE_REQUEST_LOG_ENTRY.remove();
+        ApplicationRequestLoggingFilter.clear();
         ApplicationResponseLoggingFilter.clear();
     }
 
-    private static void push(LogEntry entry) {
+    /**
+     * Pushes an entry, unless the execution was cancelled: a flow stops at the first entry following its cancellation.
+     */
+    static void push(LogEntry entry) {
+        getLogger().checkNotCancelled();
         getLogger().push(entry);
     }
 
@@ -129,6 +135,33 @@ public class FlowExecutionLogger {
     public static void error(String data) {
         pushData(data, LogEntryType.ERROR);
         getLogger().setFailed(true);
+    }
+
+    /**
+     * Reports the outcome of a failed execution. Not counted as an error of its own by {@link #countOf}.
+     */
+    public static void summaryError(String data) {
+        pushData(data, LogEntryType.ERROR, Map.of(SUMMARY, true));
+        getLogger().setFailed(true);
+    }
+
+    /**
+     * Warns that the flow did not run, which is neither a success nor a failure.
+     */
+    public static void skip(String reason) {
+        warn(reason);
+        getLogger().setSkipped(true);
+    }
+
+    public static boolean isSkipped() {
+        return getLogger().isSkipped();
+    }
+
+    public static long countOf(List<LogEntry> entries, LogEntryType kind) {
+        return entries.stream()
+                .filter(entry -> kind.equals(entry.getKind()))
+                .filter(entry -> !entry.getMetadata().containsKey(SUMMARY))
+                .count();
     }
 
     public static void pushData(String data, LogEntryType type) {
@@ -230,6 +263,8 @@ public class FlowExecutionLogger {
         private boolean enabled = true;
 
         private boolean failed;
+        private boolean skipped;
+        private volatile String cancelReason;
 
         private boolean sectionOpen;
         private boolean forcedSection;
@@ -263,6 +298,38 @@ public class FlowExecutionLogger {
                     batchEntries.add(entry);
                 }
             }
+        }
+
+        /**
+         * Makes every following entry of the flow fail with a {@link FlowCancelledException}, until acknowledged.
+         */
+        public void cancel(String reason) {
+            cancelReason = reason;
+        }
+
+        /**
+         * Lets entries through again.
+         *
+         * @return why the flow was cancelled, or null when it was not
+         */
+        public String acknowledgeCancellation() {
+            String reason = cancelReason;
+            cancelReason = null;
+            return reason;
+        }
+
+        public void checkNotCancelled() {
+            String reason = cancelReason;
+            if (reason != null) {
+                throw new FlowCancelledException(reason);
+            }
+        }
+
+        /**
+         * Entries pushed so far, safe to read while the flow is still running.
+         */
+        public synchronized List<LogEntry> snapshot() {
+            return List.copyOf(batchEntries);
         }
 
         public synchronized void complete() {

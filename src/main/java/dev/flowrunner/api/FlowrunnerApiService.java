@@ -23,10 +23,9 @@
  */
 package dev.flowrunner.api;
 
-import dev.flowrunner.handlers.FlowRunnerHandler;
+import dev.flowrunner.handlers.FlowRunnerRegistry;
 import dev.flowrunner.properties.FlowProperties;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -35,20 +34,26 @@ import java.util.*;
 @RequiredArgsConstructor
 public class FlowrunnerApiService {
     private final FlowProperties flowProperties;
-    private final ObjectProvider<FlowRunnerHandler> flowRunnerHandlers;
+    private final FlowRunnerRegistry flowRunnerRegistry;
+    private final ConfigurationMasker configurationMasker;
 
     public FlowProperties getConfiguration() {
-        return flowProperties;
+        return configurationMasker.mask(flowProperties);
     }
 
     public List<Map<String, Object>> getAvailableHandlers() {
-        return flowRunnerHandlers.orderedStream()
+        return flowRunnerRegistry.findAll().stream()
                 .map(handler -> {
                     Map<String, Object> handlerInfo = new LinkedHashMap<>();
-                    handlerInfo.put("type", handler.getClass().getSimpleName());
+                    handlerInfo.put("type", handler.type());
                     handlerInfo.put("name", handler.getClass().getName());
                     handlerInfo.put("friendlyName", handler.friendlyName());
                     handlerInfo.put("module", handler.module());
+                    handlerInfo.put("description", handler.description());
+                    handlerInfo.put("manual", handler.manual());
+                    handlerInfo.put("sinceVersion", handler.sinceVersion());
+                    handlerInfo.put("untilVersion", handler.untilVersion());
+                    handlerInfo.put("tags", handler.tags());
                     handlerInfo.put("supportedParameters", handler.getSupportedParameters());
                     handlerInfo.put("supportedDimensionsPattern", handler.supportedDimensionsPattern());
                     return handlerInfo;

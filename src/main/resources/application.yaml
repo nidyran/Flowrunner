@@ -3,6 +3,8 @@ spring:
     name: Flowrunner
 
 server:
+  # There is no login: only this machine can connect, unless another address is set
+  address: ${FLOWRUNNER_ADDRESS:127.0.0.1}
   port: 8080
 
 flowrunner:
@@ -26,6 +28,8 @@ flowrunner:
       - dimension: environment
         key: local
         name: Local Environment
+        metadata:
+          base-uri: http://localhost:${server.port}
         children:
           - dimension: application
             key: customer

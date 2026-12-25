@@ -1,0 +1,41 @@
+flowrunner:
+  execution:
+    timeout: 1500ms
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        defaultValue: dev
+        required: true
+        children:
+          - key: application
+            name: Application
+            required: true
+            children:
+              - key: channel
+                name: Channel
+                defaultValue: web
+    configuration:
+      - dimension: environment
+        key: dev
+        metadata:
+          version: 5
+          tags: retail, eu
+          username: alice
+          password: secret-of-alice
+        children:
+          - dimension: application
+            key: customer
+            metadata:
+              username: carol
+              password: secret-of-carol
+            children:
+              - dimension: channel
+                key: web
+              - dimension: channel
+                key: mobile
+          - dimension: application
+            key: backoffice
+            metadata:
+              brave: true
+              version: 9

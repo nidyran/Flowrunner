@@ -140,6 +140,8 @@ At startup, the dimension tree and the configuration are validated. All errors a
 | Instance keys are unique per dimension within a branch | `Duplicate instance key 'environment[dev].application[customer]'` |
 | Every dimension in the tree has a key | `Missing dimension key in schema 'environment.?'` |
 | Dimension keys are unique under the same parent | `Duplicate dimension key in schema 'environment.application'` |
+| A dimension key isn't repeated below itself | `Repeated dimension key in schema 'environment.region.environment'` |
+| Dimension keys aren't the name of another request parameter (`type`, `path`, `method`, `authenticated`, `username`, `password`) | `Reserved dimension key in schema 'environment.type'` |
 
 Paths are qualified by instance key, with `?` in place of a missing key. An absent optional dimension doesn't exempt its subtree: required dimensions nested below it are still reported.
 
@@ -187,6 +189,78 @@ DimensionPattern.anyOf("dev", "uat").any().with("WEB").exact().build();
 
 By default a pattern also matches any deeper path below its last segment; end the chain with `exact()` to match that depth only. Keys are quoted, so regex metacharacters in instance keys are matched literally.
 
+## Running flows
+
+A flow is a Spring bean implementing `FlowRunnerHandler`. It runs against one **dimension path**, chosen in the UI or sent as one query parameter per dimension:
+
+```
+POST /flow/executor/handle?type=http-check&environment=local&application=customer
+Content-Type: application/json
+
+{"path": "/api/flowrunner/config"}
+```
+
+The response streams the log as server-sent events. A dimension left out takes its `defaultValue`.
+
+```java
+@Component
+@RequiredArgsConstructor
+public class ListOrdersHandler implements FlowRunnerHandler {
+
+    private final FlowRequestFactory requestFactory;
+
+    @Override
+    public void run(Map<String, String> parameters) {
+        List<Order> orders = requestFactory.request().path("/orders").build().getAsList(Order.class);
+        FlowExecutionLogger.success("%d orders".formatted(orders.size()));
+    }
+
+    @Override
+    public String supportedDimensionsPattern() {
+        return DimensionPattern.any().with("customer").build();
+    }
+
+    @Override
+    public String module() {
+        return "Orders";
+    }
+}
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /flow/executor/handle` | Run the flow `type`, with its parameters as a JSON body |
+| `POST /flow/executor/run-all-flows` | Run every flow supporting the path, except the manual ones |
+| `POST /flow/executor/handle-api` | Send a single request (`method`, `path`, `authenticated`) |
+| `POST /flow/executor/handle-curl` | Send a logged request again (`curlHash`) |
+| `POST /flow/executor/cancel` | Stop an execution, by the `X-Execution-Id` header of its response |
+| `POST /flow/executor/update-configuration` | Change the user of a path until the next restart |
+
+There is no login, so the application only accepts connections from its own machine unless `FLOWRUNNER_ADDRESS` is set.
+
+### Attributes used by the engine
+
+The engine reads these `metadata` entries. Each is inherited from the levels above, and a deeper level overrides it. Flows can read any other entry with `ExecutionContext.current().getPath().attribute("name")`.
+
+| Attribute | Meaning |
+|---|---|
+| `base-uri` | Where the requests of the path are sent |
+| `username`, `password` | User the flows log in as |
+| `version` | Integer compared with the `sinceVersion()` and `untilVersion()` of flows and preconditions |
+| `tags` | Comma-separated list; a flow only runs where all its `tags()` are present. Tags of all levels add up |
+| `brave` | Whether preconditions that need it may change the target system |
+
+The configuration endpoint hides sensitive values. The log does not: it shows requests in full, including tokens.
+
+### Extension points
+
+| Bean | Role |
+|---|---|
+| `FlowAuthenticator` | Logs a user in. Flows then share the login, unless they are `incognito()` or `isolated()` |
+| `RequestCustomizer` | Adjusts every request, e.g. adds a header |
+| `FlowFilter` | REST Assured filter for the paths it supports, e.g. signs requests |
+| `Precondition` | Returned by a flow: checked before it runs, may adjust the target system or skip the flow |
+
 ## Properties
 
 | Property | Type | Default | Description |
@@ -204,6 +278,11 @@ By default a pattern also matches any deeper path below its last segment; end th
 | `flowrunner.flow.configuration[].metadata` | map | empty | Arbitrary attributes of the instance (e.g. `host`, `port`). |
 | `flowrunner.flow.configuration[].children` | list of `FlowDimensionInstance` | empty | Instances of child dimensions under this instance. |
 | `flowrunner.flow.validate-on-startup` | boolean | `true` | Whether the configuration is validated (and the pre/post load visitors run) at application startup. |
+| `flowrunner.execution.timeout` | duration | `10m` | Longest time one flow may run. |
+| `flowrunner.http.connect-timeout` | duration | `10s` | Longest time to connect to a target system. |
+| `flowrunner.http.read-timeout` | duration | `30s` | Longest time to wait for a response. |
+| `flowrunner.http.relaxed-https` | boolean | `false` | Whether certificates are accepted without being verified. |
+| `flowrunner.api.masked-keys` | list | `password`, `secret`, `token`, `authorization`, `api-key` | Metadata whose key contains one of these words is hidden by the configuration endpoint. |
 
 ## Known issues
 

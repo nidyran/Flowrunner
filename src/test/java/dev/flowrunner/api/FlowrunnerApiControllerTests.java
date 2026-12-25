@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.flowrunner.handlers.FlowRunnerHandler;
 import dev.flowrunner.properties.FlowDimension;
 import dev.flowrunner.properties.FlowDimensionInstance;
+import dev.flowrunner.properties.FlowProperties;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,7 +44,7 @@ import java.util.Map;
  * fixture (environment -> application -> channel dimensions):
  * <ul>
  *   <li>{@code /config} returns the bound {@link dev.flowrunner.properties.FlowProperties}
- *       record as-is, with its dimensions schema and configuration instance tree</li>
+ *       record, with its dimensions schema and configuration instance tree, hiding sensitive metadata</li>
  *   <li>{@code /handlers} returns type, friendly name, module, supported parameters and
  *       the real {@code supportedDimensionsPattern()} for every registered
  *       {@link FlowRunnerHandler} bean</li>
@@ -85,6 +86,7 @@ class FlowrunnerApiControllerTests {
     }
 
     private final FlowrunnerApiController controller;
+    private final FlowProperties flowProperties;
 
     @Test
     void configReturnsDimensionsSchemaWithNestedChildren() {
@@ -121,16 +123,44 @@ class FlowrunnerApiControllerTests {
     void handlersExposeFriendlyNameModuleParametersAndRealDimensionsPattern() {
         List<Map<String, Object>> handlers = controller.getHandlers().getBody();
 
-        assertThat(handlers).hasSize(2);
-        Map<String, Object> authHandler = handlers.get(0);
+        assertThat(handlers)
+                .extracting(handler -> handler.get("type"))
+                .containsExactlyInAnyOrder("authentication", "http-check", "send-sms");
+        Map<String, Object> authHandler = find(handlers, "authentication");
         assertThat(authHandler.get("friendlyName")).isEqualTo("Authentication");
         assertThat(authHandler.get("module")).isEqualTo("Authentication");
 
-        Map<String, Object> smsHandler = handlers.get(1);
+        Map<String, Object> smsHandler = find(handlers, "send-sms");
         assertThat(smsHandler.get("friendlyName")).isEqualTo("Send Sms");
         assertThat(smsHandler.get("module")).isEqualTo("notification");
         assertThat(smsHandler.get("supportedDimensionsPattern")).isEqualTo("dev\\.customer\\..*");
         assertThat((Map<String, String>) smsHandler.get("supportedParameters"))
                 .containsEntry("phoneNumber", "Recipient phone number");
+    }
+
+    @Test
+    void configHidesSensitiveMetadataAtAnyDepthAndLeavesTheBoundConfigurationUntouched() {
+        FlowDimensionInstance dev = flowProperties.configuration().getFirst();
+        Map<String, Object> original = dev.getMetadata();
+        dev.setMetadata(Map.of(
+                "clientSecret", "s3cret", "API_KEY", "k3y", "host", "localhost",
+                "database", Map.of("password", "pa55", "user", "app")));
+        try {
+            Map<String, Object> exposed =
+                    controller.getConfiguration().getBody().configuration().getFirst().getMetadata();
+
+            assertThat(exposed)
+                    .containsEntry("clientSecret", "***")
+                    .containsEntry("API_KEY", "***")
+                    .containsEntry("host", "localhost")
+                    .containsEntry("database", Map.of("password", "***", "user", "app"));
+            assertThat(dev.getMetadata()).containsEntry("clientSecret", "s3cret");
+        } finally {
+            dev.setMetadata(original);
+        }
+    }
+
+    private static Map<String, Object> find(List<Map<String, Object>> handlers, String type) {
+        return handlers.stream().filter(handler -> type.equals(handler.get("type"))).findFirst().orElseThrow();
     }
 }

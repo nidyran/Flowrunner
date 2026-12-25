@@ -34,6 +34,9 @@ import lombok.SneakyThrows;
 import lombok.experimental.Delegate;
 import org.junit.jupiter.api.Assertions;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Logs each request just before it is sent, so it is visible while the response is
  * still pending and its timestamp marks the start of the call.
@@ -42,15 +45,28 @@ import org.junit.jupiter.api.Assertions;
  */
 public class ApplicationRequestLoggingFilter extends RequestLoggingFilter implements OrderedFilter {
     public static final ThreadLocal<FlowExecutionLogger.LogEntry> ACTIVE_REQUEST_LOG_ENTRY = new ThreadLocal<>();
+    private static final ThreadLocal<Map<String, Object>> NEXT_REQUEST_METADATA = ThreadLocal.withInitial(HashMap::new);
 
     public ApplicationRequestLoggingFilter() {
         super(LogDetail.ALL, true, ApplicationLoggerUtils.createPrintStream(ACTIVE_REQUEST_LOG_ENTRY));
     }
 
+    /**
+     * Adds metadata to the entry of the next request logged on this thread.
+     */
+    public static void enrichNextLogEntry(String key, Object value) {
+        NEXT_REQUEST_METADATA.get().put(key, value);
+    }
+
+    static void clear() {
+        ACTIVE_REQUEST_LOG_ENTRY.remove();
+        NEXT_REQUEST_METADATA.remove();
+    }
+
     public static void pushRequest() {
         FlowExecutionLogger.LogEntry logEntry = ACTIVE_REQUEST_LOG_ENTRY.get();
         Assertions.assertNotNull(logEntry, "No active request log entry found. Ensure that the request logging filter is properly configured.");
-        FlowExecutionLogger.getLogger().push(logEntry);
+        FlowExecutionLogger.push(logEntry);
         ACTIVE_REQUEST_LOG_ENTRY.remove();
     }
 
@@ -59,6 +75,8 @@ public class ApplicationRequestLoggingFilter extends RequestLoggingFilter implem
     public Response filter(FilterableRequestSpecification requestSpec, FilterableResponseSpecification responseSpec, FilterContext ctx) {
         FlowExecutionLogger.LogEntry logEntry = new FlowExecutionLogger.LogEntry();
         logEntry.setKind(FlowExecutionLogger.LogEntryType.REQUEST);
+        logEntry.getMetadata().putAll(NEXT_REQUEST_METADATA.get());
+        NEXT_REQUEST_METADATA.remove();
         ACTIVE_REQUEST_LOG_ENTRY.set(logEntry);
         return super.filter(requestSpec, responseSpec, new RequestPushingContext(ctx));
     }

@@ -54,14 +54,15 @@ public class FlowConfigurationValidator {
 
     public void validate() {
         List<String> errors = new ArrayList<>();
-        validateSchema(flowProperties.dimensions(), Strings.EMPTY, errors);
+        validateSchema(flowProperties.dimensions(), Strings.EMPTY, List.of(), errors);
         validateConfiguration(flowProperties.dimensions(), flowProperties.configuration(), Strings.EMPTY, errors);
         if (!errors.isEmpty()) {
             throw new FlowConfigurationValidationException(errors);
         }
     }
 
-    private void validateSchema(List<FlowDimension> dimensions, String path, List<String> errors) {
+    private void validateSchema(
+            List<FlowDimension> dimensions, String path, List<String> parentKeys, List<String> errors) {
         Set<String> seenKeys = new HashSet<>();
         for (FlowDimension dimension : dimensions) {
             String dimensionPath = path + keyOrPlaceholder(dimension.key());
@@ -69,8 +70,15 @@ public class FlowConfigurationValidator {
                 errors.add("Missing dimension key in schema '%s'".formatted(dimensionPath));
             } else if (!seenKeys.add(dimension.key())) {
                 errors.add("Duplicate dimension key in schema '%s'".formatted(dimensionPath));
+            } else if (parentKeys.contains(dimension.key())) {
+                errors.add("Repeated dimension key in schema '%s'".formatted(dimensionPath));
             }
-            validateSchema(dimension.children(), dimensionPath + KEY_SEPARATOR, errors);
+            if (FlowDimension.RESERVED_KEYS.contains(StringUtils.defaultString(dimension.key()))) {
+                errors.add("Reserved dimension key in schema '%s'".formatted(dimensionPath));
+            }
+            List<String> keys = new ArrayList<>(parentKeys);
+            keys.add(dimension.key());
+            validateSchema(dimension.children(), dimensionPath + KEY_SEPARATOR, keys, errors);
         }
     }
 

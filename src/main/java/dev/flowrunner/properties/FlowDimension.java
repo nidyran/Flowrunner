@@ -25,6 +25,7 @@ package dev.flowrunner.properties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.util.List;
+import java.util.Set;
 
 public record FlowDimension(
         String key,
@@ -32,4 +33,10 @@ public record FlowDimension(
         String defaultValue,
         @DefaultValue("false") boolean required,
         @DefaultValue List<FlowDimension> children) {
+
+    /**
+     * Keys no dimension can have: they name the other parameters sent along with the dimension values.
+     */
+    public static final Set<String> RESERVED_KEYS =
+            Set.of("type", "path", "method", "authenticated", "username", "password");
 }

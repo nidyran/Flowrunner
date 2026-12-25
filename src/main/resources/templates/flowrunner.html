@@ -857,6 +857,7 @@
     const API_SUITES_URL      = '/flow/executor/handle';
     const API_CALL_URL        = '/flow/executor/handle-api';
     const RUN_ALL_FLOWS_URL   = '/flow/executor/run-all-flows';
+    const CANCEL_URL          = '/flow/executor/cancel';
     const CONFIG_URL          = '/api/flowrunner/config';
     const HANDLERS_URL        = '/api/flowrunner/handlers';
     const DEFAULT_PANEL_WIDTH = 275;
@@ -1712,6 +1713,11 @@
             this.executionId     = `${Date.now()}-${Math.random()}`;
             const myId           = this.executionId;
             this.abortController = new AbortController();
+            let serverExecutionId = null;
+            // The server only notices a closed stream at its next log entry, so tell it to stop right away
+            this.abortController.signal.addEventListener('abort', () => {
+                if (serverExecutionId) fetch(`${CANCEL_URL}?executionId=${encodeURIComponent(serverExecutionId)}`, { method: 'POST' }).catch(() => {});
+            });
 
             try {
                 const res = await fetch(url, {
@@ -1722,7 +1728,11 @@
                 });
 
                 const headerFailed = res.headers.get('X-Execution-Status') === 'FAILED';
-                if (!res.ok || !res.body) throw new Error(`Stream unavailable (HTTP ${res.status})`);
+                if (!res.ok || !res.body) {
+                    const problem = await res.json().catch(() => null);
+                    throw new Error(problem?.detail || `Stream unavailable (HTTP ${res.status})`);
+                }
+                serverExecutionId = res.headers.get('X-Execution-Id');
 
                 const reader  = res.body.getReader();
                 const decoder = new TextDecoder('utf-8');
@@ -1786,12 +1796,12 @@
 
     function isPathFullySelected(tab) {
         return dimensionLevels.length === 0
-            || (selections[tab].length === dimensionLevels.length && selections[tab].every(v => !!v));
+            || dimensionLevels.every((level, i) => !level.required || !!selections[tab][i]);
     }
 
     async function executeFlow() {
         const body = document.getElementById('requestBody').value;
-        if (!selectedFlow || !isPathFullySelected('flow')) { showToast('Please select every dimension and a flow', 'error'); return; }
+        if (!selectedFlow || !isPathFullySelected('flow')) { showToast('Please select every required dimension and a flow', 'error'); return; }
         let parsed;
         try { parsed = JSON.parse(body || '{}'); } catch(e) { showToast('Invalid JSON: ' + e.message, 'error'); return; }
         addToHistory(selectedFlow, selections.flow.slice(), body);
@@ -1808,7 +1818,7 @@
     }
 
     async function runAllFlows() {
-        if (!isPathFullySelected('flow')) { showToast('Please select every dimension', 'error'); return; }
+        if (!isPathFullySelected('flow')) { showToast('Please select every required dimension', 'error'); return; }
         const url = `${RUN_ALL_FLOWS_URL}?${dimensionQueryString('flow')}`;
         addToHistory('run-all-flows', selections.flow.slice(), '{}');
         await flowExecutor.execute(url, {});
@@ -1829,7 +1839,7 @@
         const path    = document.getElementById('apiPath').value;
         const payload = document.getElementById('apiPayload').value;
         const auth    = document.getElementById('apiAuthenticated').checked;
-        if (!isPathFullySelected('api')) { showToast('Please select every dimension', 'error'); return; }
+        if (!isPathFullySelected('api')) { showToast('Please select every required dimension', 'error'); return; }
         if (!path)    { showToast('Please enter a request path', 'error'); return; }
         let body = {};
         if (payload.trim()) { try { body = JSON.parse(payload); } catch(e) { showToast('Invalid JSON: ' + e.message, 'error'); return; } }
@@ -2500,7 +2510,7 @@
         const levels = [];
         let node = schema[0];
         while (node) {
-            levels.push({ key: node.key, name: node.name || humanizeSelectOption(node.key) });
+            levels.push({ key: node.key, required: !!node.required, name: node.name || humanizeSelectOption(node.key) });
             node = (node.children || [])[0];
         }
         return levels;

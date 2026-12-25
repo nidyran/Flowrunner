@@ -1,0 +1,105 @@
+/*
+ * Copyright (c) 2026 Nidhal Ben Yarou
+ * 
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ * 
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ * 
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ * 
+ */
+package dev.flowrunner.http;
+
+import io.restassured.response.Response;
+import lombok.Builder;
+import lombok.Singular;
+import org.springframework.http.HttpMethod;
+import tools.jackson.databind.JsonNode;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A request sent in the session of the running flow. Obtained from {@link FlowRequestFactory#request()}:
+ *
+ * <pre>
+ * factory.request().path("/users").queryParam("size", 20).build().getAsList(User.class);
+ * </pre>
+ *
+ * Any status below 400 is accepted, unless {@code expectedStatuses} are given. Otherwise the call fails.
+ */
+@Builder(toBuilder = true)
+public record FlowRequest(
+        FlowRequestFactory factory,
+        String method,
+        String path,
+        @Singular Map<String, Object> queryParams,
+        @Singular Map<String, String> headers,
+        @Singular Map<String, String> formParams,
+        @Singular Map<String, Object> parts,
+        Object payload,
+        String contentType,
+        @Singular("expectedStatus") Set<Integer> expectedStatuses,
+        String jsonPath) {
+
+    public Response execute() {
+        return factory.send(this);
+    }
+
+    public Response get() {
+        return send(HttpMethod.GET);
+    }
+
+    public Response post() {
+        return send(HttpMethod.POST);
+    }
+
+    public Response put() {
+        return send(HttpMethod.PUT);
+    }
+
+    public Response patch() {
+        return send(HttpMethod.PATCH);
+    }
+
+    public Response delete() {
+        return send(HttpMethod.DELETE);
+    }
+
+    public JsonNode getAsJson() {
+        return factory.read(get(), jsonPath);
+    }
+
+    public <T> T getAs(Class<T> type) {
+        return factory.convert(getAsJson(), type);
+    }
+
+    public <T> List<T> getAsList(Class<T> type) {
+        return factory.convertList(getAsJson(), type);
+    }
+
+    public JsonNode postForJson() {
+        return factory.read(post(), jsonPath);
+    }
+
+    public <T> T postFor(Class<T> type) {
+        return factory.convert(postForJson(), type);
+    }
+
+    private Response send(HttpMethod httpMethod) {
+        return toBuilder().method(httpMethod.name()).build().execute();
+    }
+}
