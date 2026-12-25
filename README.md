@@ -365,6 +365,12 @@ java -jar flowrunner-exec.jar --spring.profiles.active=headless
 
 The exit code is `1` when a flow failed or when there was no flow to run.
 
+`examples/jsonplaceholder` holds a complete example: three flows that only read from a public API made for testing. GitHub Actions runs them when they change; to run them yourself, from the root of the project:
+
+```shell
+java -jar target/flowrunner-exec.jar --spring.profiles.active=headless --spring.config.additional-location=file:examples/jsonplaceholder/
+```
+
 ## Properties
 
 | Property | Type | Default | Description |

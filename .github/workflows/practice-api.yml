@@ -1,0 +1,56 @@
+name: Practice API
+
+# Runs the example flows against a real API made for testing. Not part of CI, which must not depend on another site.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["examples/jsonplaceholder/**", ".github/workflows/practice-api.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Package
+        run: ./mvnw -B -q package -DskipTests
+
+      - name: Run the flows
+        shell: bash
+        run: |
+          java -jar target/flowrunner-exec.jar --spring.profiles.active=headless \
+            --spring.config.additional-location=file:examples/jsonplaceholder/ \
+            --flowrunner.storage.directory=target/practice 2>&1 | tee run.log
+
+      # Makes the result readable from the run summary, without opening its log
+      - name: Summarize
+        if: always()
+        shell: bash
+        run: |
+          escape() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
+          junit=$(find target/practice -name '*.xml' | head -n 1)
+          if [[ -n "$junit" ]]; then
+            echo "::notice title=Flows::$(grep -oE '<(testsuites?|testcase|failure|skipped)[ >][^>]*' "$junit" | cut -c1-300 | escape)"
+            echo "::notice title=Requests::$(grep -oE 'Request (method|URI):.*|HTTP/[0-9.]+ [0-9]{3}.*' "$junit" | cut -c1-200 | escape)"
+          fi
+          echo "::notice title=End of the log::$(tail -n 15 run.log | cut -c1-300 | escape)"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: practice-api-report
+          path: target/practice/reports
+          if-no-files-found: ignore

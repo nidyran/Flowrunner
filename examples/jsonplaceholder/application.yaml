@@ -1,0 +1,19 @@
+# JSONPlaceholder (https://jsonplaceholder.typicode.com) is a free API made for testing. These flows only read from it.
+flowrunner:
+  samples:
+    enabled: false
+  scripts:
+    location: file:examples/jsonplaceholder/flows/*.groovy
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        defaultValue: practice
+        required: true
+    configuration:
+      - dimension: environment
+        key: practice
+        name: Practice API
+        metadata:
+          base-uri: https://jsonplaceholder.typicode.com
+          suite: true
