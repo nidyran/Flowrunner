@@ -39,6 +39,8 @@
         <rewrite-static-analysis.version>2.41.1</rewrite-static-analysis.version>
         <rest-assured.version>7.0.0</rest-assured.version>
         <datafaker.version>2.5.4</datafaker.version>
+        <opentelemetry-proto.version>1.11.1-alpha</opentelemetry-proto.version>
+        <protobuf-java.version>4.36.2</protobuf-java.version>
         <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
 
@@ -82,6 +84,17 @@
             <groupId>net.datafaker</groupId>
             <artifactId>datafaker</artifactId>
             <version>${datafaker.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry.proto</groupId>
+            <artifactId>opentelemetry-proto</artifactId>
+            <version>${opentelemetry-proto.version}</version>
+        </dependency>
+        <dependency>
+            <!-- opentelemetry-proto needs a later runtime than the one Spring Boot manages -->
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>${protobuf-java.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

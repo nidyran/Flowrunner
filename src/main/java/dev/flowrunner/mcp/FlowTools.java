@@ -38,6 +38,9 @@ import dev.flowrunner.logger.FlowExecutionLogger.LogEntryType;
 import dev.flowrunner.report.ReportPage;
 import dev.flowrunner.report.ReportService;
 import dev.flowrunner.script.StoredScript;
+import dev.flowrunner.trace.TraceRequestCustomizer;
+import dev.flowrunner.trace.TraceSpan;
+import dev.flowrunner.trace.TraceStore;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -46,9 +49,11 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 /**
  * What AI agents can do over the Model Context Protocol, when its server is enabled.
@@ -70,6 +75,7 @@ public class FlowTools {
     private final ReportService reportService;
     private final ScriptService scriptService;
     private final ApiCatalog apiCatalog;
+    private final TraceStore traceStore;
     private final JsonMapper jsonMapper;
 
     @McpTool(name = "list-paths", description = "List the dimension paths flows can run on, e.g. dev.customer.web.",
@@ -152,6 +158,20 @@ public class FlowTools {
             + "Returns how many operations it has.")
     public int refreshOperations(@McpToolParam(description = DIMENSIONS) Map<String, String> dimensions) {
         return apiCatalog.refresh(pathResolver.resolve(dimensions));
+    }
+
+    @McpTool(name = "flow-traces", description = "What the services did for each traced request of an execution, by "
+            + "trace id. Spans arrive a few seconds after the response.",
+            annotations = @McpTool.McpAnnotations(readOnlyHint = true))
+    public Map<String, List<TraceSpan>> flowTraces(
+            @McpToolParam(description = "Returned by run-flow.") String executionId) {
+        Map<String, List<TraceSpan>> traces = new LinkedHashMap<>();
+        find(executionId).getLogger().snapshot().stream()
+                .map(entry -> entry.getMetadata().get(TraceRequestCustomizer.TRACE_ID))
+                .filter(Objects::nonNull)
+                .map(Object::toString)
+                .forEach(traceId -> traces.put(traceId, traceStore.find(traceId)));
+        return traces;
     }
 
     @McpTool(name = "cancel-flow", description = "Stop an execution.")

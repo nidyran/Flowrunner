@@ -1,3 +1,4 @@
+| `traces` | When `true`, each request starts a trace with a `traceparent` header. Point the OpenTelemetry agents of your services to this application (`OTEL_EXPORTER_OTLP_ENDPOINT`, protocol `http/protobuf`), and `GET /api/traces/{traceId}` returns what they did. The log gives the trace ids; the latest 200 are kept in memory |
 | `fake` | Fake data from [Datafaker](https://www.datafaker.net), e.g. `fake.name().firstName()`. The seed is logged; send it back as parameter `seed` to get the same values |
 | `openapi-url` | OpenAPI document of the API, in JSON. `GET /api/operations?keyword=...` and the agent tools search its operations |
 # Flowrunner
@@ -282,7 +283,7 @@ With `flowrunner.scripts.editable: true`, scripts can also be written and run fr
 
 ### AI agents
 
-With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
+With `FLOWRUNNER_MCP=true` (or `spring.ai.mcp.server.enabled: true`), agents can list and run flows over the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`: `list-paths`, `list-flows`, `run-flow`, `flow-status`, `flow-logs`, `flow-traces`, `cancel-flow`, `send-request`, `find-operations`, `describe-operation`, `refresh-operations`, `run-suite`, `suite-status`, `cancel-suite`, `list-reports`, `list-scripts`, `run-script` and `save-script`. Logs show agents the full requests and responses, including tokens. The last two tools also need `flowrunner.scripts.editable`.
 
 ### Docker
 
