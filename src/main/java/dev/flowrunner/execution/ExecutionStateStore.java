@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Authenticated sessions shared between flows, one per user and dimension path. Callers always get and store copies.
@@ -36,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ExecutionStateStore {
 
     private final Map<Key, ExecutionState> states = new ConcurrentHashMap<>();
+    private final Map<Key, ReentrantLock> locks = new ConcurrentHashMap<>();
 
     public Optional<ExecutionState> find(DimensionPath path, Credentials credentials) {
         return Optional.ofNullable(states.get(Key.of(path, credentials))).map(ExecutionState::duplicate);
@@ -47,6 +49,24 @@ public class ExecutionStateStore {
 
     public void remove(ExecutionState state) {
         states.remove(Key.of(state.getPath(), state.getCredentials()));
+    }
+
+    /**
+     * Runs an action while no other flow runs one for the same user and path, so that they don't all log in at once.
+     */
+    void exclusively(ExecutionState state, Runnable action) {
+        ReentrantLock lock = locks.computeIfAbsent(Key.of(state.getPath(), state.getCredentials()), key -> new ReentrantLock());
+        try {
+            lock.lockInterruptibly();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the login of another flow", e);
+        }
+        try {
+            action.run();
+        } finally {
+            lock.unlock();
+        }
     }
 
     public List<ExecutionState> findAll() {

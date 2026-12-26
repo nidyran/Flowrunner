@@ -24,11 +24,13 @@ package dev.flowrunner.execution;
 
 import dev.flowrunner.logger.FlowExecutionLogger;
 import io.restassured.filter.cookie.CookieFilter;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -39,11 +41,16 @@ public class ExecutionState {
 
     private final DimensionPath path;
     private final Credentials credentials;
-    private final CookieFilter cookieFilter = new CookieFilter();
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
+    private CookieFilter cookieFilter = new CookieFilter();
     private String accessToken;
     @Setter
     private boolean authenticated;
+    /**
+     * Identifies the login of the session, or the one it had before leaving it. Flows sharing a login have it in common.
+     */
+    @Setter(AccessLevel.PACKAGE)
+    private String loginId;
 
     public ExecutionState(DimensionPath path, Credentials credentials) {
         this.path = path;
@@ -52,11 +59,34 @@ public class ExecutionState {
 
     public ExecutionState duplicate() {
         ExecutionState copy = withCredentials(credentials);
-        cookieFilter.getCookies().asList().forEach(copy.cookieFilter::addCookie);
-        copy.attributes.putAll(attributes);
-        copy.accessToken = accessToken;
-        copy.authenticated = authenticated;
+        copy.takeLoginOf(this);
         return copy;
+    }
+
+    /**
+     * Continues with the login of another session of the same user. Attributes only this session has are kept.
+     */
+    void takeLoginOf(ExecutionState other) {
+        cookieFilter = new CookieFilter();
+        other.cookieFilter.getCookies().asList().forEach(cookieFilter::addCookie);
+        attributes.putAll(other.attributes);
+        accessToken = other.accessToken;
+        authenticated = other.authenticated;
+        loginId = other.loginId;
+    }
+
+    /**
+     * Drops the cookies and the access token. Keeps the attributes, which may be results of the flow.
+     */
+    void forgetLogin() {
+        cookieFilter = new CookieFilter();
+        accessToken = null;
+        authenticated = false;
+    }
+
+    void completeLogin() {
+        authenticated = true;
+        loginId = UUID.randomUUID().toString();
     }
 
     /**

@@ -1,11 +1,17 @@
 name: Login example
 
-# Logs in to a real Keycloak, started for this run only with a random password, and checks that no secret is reported.
+# Logs in to a real Keycloak, started for this run only with a random password. Checks that flows share a login, that an
+# expired one is renewed, and that no secret is reported.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["examples/keycloak/**", ".github/workflows/login-example.yml"]
+    paths:
+      - "examples/keycloak/**"
+      - "examples/shared-login/**"
+      - "src/main/java/dev/flowrunner/execution/**"
+      - "src/main/java/dev/flowrunner/http/**"
+      - ".github/workflows/login-example.yml"
 
 permissions:
   contents: read
@@ -25,7 +31,9 @@ jobs:
           echo "PRACTICE_PASSWORD=$password" >> "$GITHUB_ENV"
           mkdir realm
           sed "s/PRACTICE_PASSWORD/$password/" examples/keycloak/realm.json > realm/realm.json
+          # Keycloak then logs every login, which tells how many there really were
           docker run -d --name keycloak -p 127.0.0.1:8180:8080 -v "$PWD/realm:/opt/keycloak/data/import:ro" \
+            -e KC_LOG_LEVEL=INFO,org.keycloak.events:debug \
             quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
 
       - name: Set up JDK 25
@@ -37,7 +45,9 @@ jobs:
 
       - name: Package
         shell: bash
-        run: ./mvnw -B -q package -DskipTests -Drewrite.skip=true 2>&1 | tee run.log
+        run: |
+          ./mvnw -B -q install -DskipTests -Drewrite.skip=true 2>&1 | tee run.log
+          ./mvnw -B -q -f examples/shared-login/pom.xml package 2>&1 | tee -a run.log
 
       - name: Wait for Keycloak
         run: |
@@ -53,14 +63,31 @@ jobs:
         run: |
           java -jar target/flowrunner-exec.jar --spring.profiles.active=headless \
             --spring.config.additional-location=file:examples/keycloak/ \
-            --flowrunner.storage.directory=target/login 2>&1 | tee run.log
+            --flowrunner.storage.directory=target/login/sign-in 2>&1 | tee run.log
+
+      - name: Run the flows sharing a login
+        shell: bash
+        run: |
+          java -jar examples/shared-login/target/shared-login.jar --spring.profiles.active=headless \
+            --flowrunner.storage.directory=target/login/shared 2>&1 | tee -a run.log
+
+      # Three flows share the first login. The other flow logs in, waits until its login expired, and logs in again
+      - name: Count the logins Keycloak saw
+        shell: bash
+        run: |
+          docker logs keycloak > keycloak.log 2>&1
+          logins() { grep -E 'type="?LOGIN"?,' keycloak.log | grep -cE "clientId=\"?$1\"?," || true; }
+          shared=$(logins shared-login)
+          renewed=$(logins short-login)
+          echo "::notice title=Logins::$shared for the flows sharing a login, $renewed for the flow whose login expired"
+          [[ $shared -eq 1 && $renewed -eq 2 ]]
 
       - name: Check that no secret was reported
         if: always()
         shell: bash
         run: |
-          reports=$(find target/login/reports -type f | wc -l)
-          masked=$(grep -rhoF -- '***' target/login/reports | wc -l)
+          reports=$(find target/login/*/reports -type f | wc -l)
+          masked=$(grep -rhoF -- '***' target/login/*/reports | wc -l)
           leaks=$(grep -rlE -- "$PRACTICE_PASSWORD|eyJ[A-Za-z0-9_-]{10,}" target/login run.log || true)
           echo "::notice title=Secrets::$reports report files, $masked masked values, files with a secret: ${leaks:-none}"
           [[ $reports -gt 0 && $masked -gt 0 && -z "$leaks" ]]
@@ -72,8 +99,7 @@ jobs:
         run: |
           escape() { sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'; }
           mkdir -p target/login
-          junit=$(find target/login -name '*.xml' | head -n 1)
-          if [[ -n "$junit" ]]; then
+          for junit in $(find target/login -name '*.xml'); do
             echo "::notice title=Flows::$(grep -oE '<(testsuites?|testcase|failure|skipped)[ >][^>]*' "$junit" | cut -c1-400 | escape)"
-          fi
+          done
           echo "::notice title=End of the log::$(tail -n 8 run.log | cut -c1-300 | escape)"

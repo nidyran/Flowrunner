@@ -25,6 +25,7 @@ package dev.flowrunner.http;
 import dev.flowrunner.execution.DimensionPath;
 import dev.flowrunner.execution.ExecutionContext;
 import dev.flowrunner.execution.ExecutionState;
+import dev.flowrunner.execution.SessionManager;
 import dev.flowrunner.logger.FlowExecutionLogger;
 import dev.flowrunner.logger.SecretMasker;
 import dev.flowrunner.properties.HttpProperties;
@@ -40,6 +41,8 @@ import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -62,6 +65,7 @@ public class FlowRequestFactory {
     private final RequestReplayStore replayStore;
     private final SecretMasker secretMasker;
     private final JsonMapper jsonMapper;
+    private final SessionManager sessionManager;
     private final ApplicationEventPublisher eventPublisher;
 
     public FlowRequest.FlowRequestBuilder request() {
@@ -69,13 +73,30 @@ public class FlowRequestFactory {
     }
 
     Response send(FlowRequest request) {
+        Response response = exchange(request);
+        if (isLoginRefused(request, response) && sessionManager.renew()) {
+            response = exchange(request);
+        }
+        verifyStatus(request, response);
+        return response;
+    }
+
+    private Response exchange(FlowRequest request) {
         ExecutionState state = ExecutionContext.current().getState();
         RequestSpecification specification = specification(request, state);
         Response response = specification.request(request.method(), request.path());
         eventPublisher.publishEvent(new ResponseReceivedEvent(
                 state.getPath(), request.method(), response.statusCode(), response.time()));
-        verifyStatus(request, response);
         return response;
+    }
+
+    /**
+     * Whether the session was turned away, rather than a login of the request itself or a status the flow expects.
+     */
+    private static boolean isLoginRefused(FlowRequest request, Response response) {
+        return response.statusCode() == HttpStatus.UNAUTHORIZED.value()
+                && !request.expectedStatuses().contains(response.statusCode())
+                && !request.headers().containsKey(HttpHeaders.AUTHORIZATION);
     }
 
     JsonNode read(Response response, String jsonPointer) {
@@ -99,8 +120,8 @@ public class FlowRequestFactory {
                 .queryParams(request.queryParams())
                 .headers(request.headers())
                 .filter(state.getCookieFilter());
-        if (state.getAccessToken() != null && !request.headers().containsKey("Authorization")) {
-            specification.header("Authorization", "Bearer " + state.getAccessToken());
+        if (state.getAccessToken() != null && !request.headers().containsKey(HttpHeaders.AUTHORIZATION)) {
+            specification.header(HttpHeaders.AUTHORIZATION, "Bearer " + state.getAccessToken());
         }
         addBody(request, specification);
         customizers.orderedStream().forEach(customizer -> customizer.customize(state, specification));

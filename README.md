@@ -304,7 +304,7 @@ Flows and logins written in Java can live in your own Spring Boot project. Insta
 </dependency>
 ```
 
-Your beans of type `FlowRunnerHandler`, `FlowAuthenticator` and `FlowFilter` are picked up from your own package, and your `application.yaml` replaces the one of Flowrunner. Two defaults to know: only your machine can connect unless you set `server.address`, and the MCP server is on unless you set `spring.ai.mcp.server.enabled: false`.
+Your beans of type `FlowRunnerHandler`, `FlowAuthenticator` and `FlowFilter` are picked up from your own package, and your `application.yaml` replaces the one of Flowrunner. Two defaults to know: only your machine can connect unless you set `server.address`, and the MCP server is on unless you set `spring.ai.mcp.server.enabled: false`. To use the profile `headless` from a build server, also end your `main` method like the one in `examples/shared-login`, or the exit code won't tell whether a flow failed.
 
 ### Docker
 
@@ -336,7 +336,7 @@ Logs, reports, cURL commands and traces show `***` instead of secrets: values wh
 
 | Bean | Role |
 |---|---|
-| `FlowAuthenticator` | Logs a user in. Flows then share the login, unless they are `incognito()` or `isolated()` |
+| `FlowAuthenticator` | Logs a user in. Flows then share the login, unless they are `incognito()` or `isolated()`. Flows starting together log in once. When a request of a logged-in session gets an unexpected `401`, the user is logged in again and the request is sent once more |
 | `RequestCustomizer` | Adjusts every request, e.g. adds a header |
 | `FlowFilter` | REST Assured filter for the paths it supports, e.g. signs requests |
 | `Precondition` | Returned by a flow: checked before it runs, may adjust the target system or skip the flow |
@@ -372,6 +372,8 @@ java -jar target/flowrunner-exec.jar --spring.profiles.active=headless --spring.
 ```
 
 `examples/keycloak` shows a login: its flows sign in to a local Keycloak, call it with the token, and check that a wrong password is refused. The workflow `login-example.yml` starts that Keycloak with a random password, and fails if the password or a token shows up in the reports.
+
+`examples/shared-login` is a project of its own that uses Flowrunner as a library: one `FlowAuthenticator` logs in to the same Keycloak for all its flows. The same workflow runs three of them together, and checks in the log of Keycloak that they logged in once. A fourth waits until its login has expired and goes on with a new one.
 
 ## Properties
 

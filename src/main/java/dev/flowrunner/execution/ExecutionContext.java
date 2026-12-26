@@ -64,6 +64,7 @@ public class ExecutionContext {
         state = newState;
         FlowExecutionLogger.Logger logger = FlowExecutionLogger.getLogger();
         newState.getPath().instances().forEach(instance -> logger.hideSensitive(instance.getMetadata()));
+        logger.hideSensitive(newState.getAttributes());
         logger.hide(newState.getAccessToken());
         if (newState.getCredentials() != null) {
             logger.hide(newState.getCredentials().password());

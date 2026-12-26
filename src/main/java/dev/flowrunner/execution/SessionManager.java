@@ -29,6 +29,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -60,22 +61,27 @@ public class SessionManager {
      * Logs the current user in unless the session already is. Without an authenticator for the path, nothing happens.
      */
     public void join() {
-        ExecutionContext context = ExecutionContext.current();
-        ExecutionState state = context.getState();
+        ExecutionState state = ExecutionContext.current().getState();
         if (state.isAuthenticated()) {
             return;
         }
-        Optional<FlowAuthenticator> authenticator = authenticators.orderedStream()
-                .filter(candidate -> candidate.supports(state.getPath()))
-                .findFirst();
-        if (authenticator.isEmpty()) {
-            return;
+        findAuthenticator(state).ifPresent(authenticator -> logIn(state, authenticator));
+    }
+
+    /**
+     * Logs the current user in again, after the target system refused a login that expired or was revoked. A login
+     * another flow renewed in the meantime is used instead. Returns false when the session has no login to renew.
+     */
+    public boolean renew() {
+        ExecutionState state = ExecutionContext.current().getState();
+        Optional<FlowAuthenticator> authenticator = findAuthenticator(state);
+        if (!state.isAuthenticated() || authenticator.isEmpty()) {
+            return false;
         }
-        authenticator.get().authenticate(state);
-        state.setAuthenticated(true);
-        if (context.getMode() == SessionMode.SHARED) {
-            stateStore.save(state);
-        }
+        FlowExecutionLogger.warn("The login on '%s' is no longer accepted, renewing it".formatted(state.getPath()));
+        state.forgetLogin();
+        logIn(state, authenticator.get());
+        return true;
     }
 
     /**
@@ -117,7 +123,11 @@ public class SessionManager {
      */
     public void incognito() {
         ExecutionContext context = ExecutionContext.current();
-        context.setState(context.getState().fresh());
+        ExecutionState blank = context.getState().fresh();
+        stateStore.find(blank.getPath(), blank.getCredentials())
+                .map(ExecutionState::getLoginId)
+                .ifPresent(blank::setLoginId);
+        context.setState(blank);
     }
 
     /**
@@ -126,6 +136,40 @@ public class SessionManager {
     public void logout() {
         stateStore.remove(ExecutionContext.current().getState());
         incognito();
+    }
+
+    private Optional<FlowAuthenticator> findAuthenticator(ExecutionState state) {
+        return authenticators.orderedStream()
+                .filter(candidate -> candidate.supports(state.getPath()))
+                .findFirst();
+    }
+
+    /**
+     * Shared logins are made one at a time: a flow that had to wait takes the login made meanwhile, unless it
+     * is the one the flow left or that was refused.
+     */
+    private void logIn(ExecutionState state, FlowAuthenticator authenticator) {
+        ExecutionContext context = ExecutionContext.current();
+        if (context.getMode() != SessionMode.SHARED) {
+            authenticate(state, authenticator);
+            return;
+        }
+        stateStore.exclusively(state, () -> {
+            Optional<ExecutionState> shared = stateStore.find(state.getPath(), state.getCredentials())
+                    .filter(candidate -> !Objects.equals(candidate.getLoginId(), state.getLoginId()));
+            if (shared.isPresent()) {
+                state.takeLoginOf(shared.get());
+                context.setState(state);
+            } else {
+                authenticate(state, authenticator);
+                stateStore.save(state);
+            }
+        });
+    }
+
+    private void authenticate(ExecutionState state, FlowAuthenticator authenticator) {
+        authenticator.authenticate(state);
+        state.completeLogin();
     }
 
     private void enter(DimensionPath path) {

@@ -1,0 +1,34 @@
+# A Keycloak started for the run on the same machine, see .github/workflows/login-example.yml
+flowrunner:
+  samples:
+    enabled: false
+  suite:
+    # The flows start together, and still log in once
+    parallelism: 3
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        defaultValue: local
+        required: true
+    configuration:
+      - dimension: environment
+        key: local
+        name: Local Keycloak
+        metadata:
+          base-uri: http://localhost:8180
+          suite: true
+          username: demo
+          password: ${PRACTICE_PASSWORD}
+          openid: /realms/practice/protocol/openid-connect
+          client: shared-login
+      - dimension: environment
+        key: short-lived
+        name: Local Keycloak, with logins of five seconds
+        metadata:
+          base-uri: http://localhost:8180
+          suite: true
+          username: demo
+          password: ${PRACTICE_PASSWORD}
+          openid: /realms/practice/protocol/openid-connect
+          client: short-login

@@ -1,0 +1,13 @@
+flowrunner:
+  flow:
+    dimensions:
+      - key: environment
+        name: Environment
+        defaultValue: dev
+        required: true
+    configuration:
+      - dimension: environment
+        key: dev
+        metadata:
+          username: alice
+          password: secret-of-alice

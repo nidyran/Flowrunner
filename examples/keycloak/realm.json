@@ -8,6 +8,19 @@
       "enabled": true,
       "publicClient": true,
       "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "shared-login",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "short-login",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "attributes": { "access.token.lifespan": "5" }
     }
   ],
   "users": [

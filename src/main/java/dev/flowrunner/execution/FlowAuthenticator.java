@@ -25,6 +25,7 @@ package dev.flowrunner.execution;
 /**
  * Logs a user in on the paths it supports. Register one bean per authentication scheme; the first one supporting the
  * path is used. Implementations store the outcome in the state: cookies, access token or attributes.
+ * Called again when the target system answers 401 to a request of a logged-in session, because its login has expired.
  */
 public interface FlowAuthenticator {
 
