@@ -37,7 +37,7 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <header class="band">
 <h1>Flowrunner now runs flows, and lacks a few tools around them</h1>
 <p>Flowrunner has an engine, sessions, preconditions, script flows, suites, reports, an SQL client and a small MCP server. <strong>AI summaries and sequence diagrams are still missing.</strong> Other projects can use it as a library. It stays free of the fixed banking model of the original: its axes, logins and rules all come from configuration or plug-in beans.</p>
-<p class="mute">Updated on 25 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, by flows that read from a public practice API, and by flows that log in to a Keycloak started for the run. It has not been tried on a system in everyday use.</p>
+<p class="mute">Updated on 26 December 2026. The original was read at <code>2596310f</code> and was not run. Flowrunner is verified by its tests in GitHub Actions, by flows that read from a public practice API, and by flows that log in to a Keycloak started for the run, each for itself or sharing one login from a separate project. It has not been tried on a system in everyday use.</p>
 <div class="nums" id="nums"></div>
 <nav><a href="#here">Missing in Flowrunner</a><a href="#there">Missing in the original</a><a href="#both">Missing in both</a><a href="#matrix">Full matrix</a><a href="#port">What to do next</a></nav>
 </header>
@@ -81,8 +81,8 @@ code{font-size:.9em;overflow-wrap:anywhere;background:var(--soft);padding:1px 4p
 <section class="band"><h2>Size and basis</h2>
 <div class="scroll"><table><thead><tr><th></th><th>Original</th><th>Flowrunner</th></tr></thead><tbody>
 <tr><td>Main Java files</td><td>342</td><td>132</td></tr>
-<tr><td>Main Java lines</td><td>32,809</td><td>10,591, licence headers included</td></tr>
-<tr><td>Test methods</td><td>785</td><td>272</td></tr>
+<tr><td>Main Java lines</td><td>32,809</td><td>10,708, licence headers included</td></tr>
+<tr><td>Test methods</td><td>785</td><td>282</td></tr>
 <tr><td>Flows</td><td>60 Java, 22 Groovy files</td><td>2 samples</td></tr>
 <tr><td>MCP tools</td><td>30</td><td>28</td></tr>
 <tr><td>UI template lines</td><td>6,930 in 3 pages</td><td>3,177 in 1 page</td></tr>
@@ -116,7 +116,8 @@ const data={
 ["Run all flows","y","y","One after the other","Done"],
 ["Cancel a run","y","y","Flowrunner also interrupts a waiting flow","Done"],
 ["Execution context and session state","y","y","Cookies, token, user and custom values","Done"],
-["Reuse a login between flows","y","y","One login per user and path. Flowrunner ships no login: it needs a FlowAuthenticator","Done"],
+["Reuse a login between flows","y","y","One login per user and path, made once when flows start together. Flowrunner ships no login: it needs a FlowAuthenticator, such as the Keycloak one in examples/shared-login","Done"],
+["Renew an expired login","y","y","After a 401, logs in again and repeats the request once. Backoffice only in the original, any path in Flowrunner","Done"],
 ["HTTP request factory and builder","y","y","Timeouts, SSL option, typed responses and paging","Done"],
 ["Pluggable request filters","y","y","Ordered beans, selected by path in Flowrunner","Done"],
 ["SQL client with connection pool","y","y","Up to 5 connections per database in Flowrunner","Done"],
