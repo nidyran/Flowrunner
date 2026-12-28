@@ -40,7 +40,7 @@
         <rest-assured.version>7.0.0</rest-assured.version>
         <datafaker.version>2.5.4</datafaker.version>
         <opentelemetry-proto.version>1.11.1-alpha</opentelemetry-proto.version>
-        <protobuf-java.version>4.36.2</protobuf-java.version>
+        <protobuf-java.version>4.37.1</protobuf-java.version>
         <spring-ai.version>2.1.1</spring-ai.version>
     </properties>
 
